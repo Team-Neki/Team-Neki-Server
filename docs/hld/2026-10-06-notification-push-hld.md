@@ -22,7 +22,7 @@ related:
 - 해결하는 문제 : 알림 배치가 별도 저장소에 있어 도메인 모델과 리포지터리를 두 벌(JPA, jOOQ)로 유지해야 하고, 상주 스케줄러·트리거 API·자체 Flyway history 같은 운영 장치를 따로 들고 있음. Notification 저장소는 폐기 예정
 - 핵심 구조 : Prefect deployment 3개가 cron 에 맞춰 `neki-batch` 이미지를 k8s Job 으로 띄우고, 잡 3개(`weeklyReminderJob`, `weekendExploreJob`, `holidayExploreJob`)가 같은 tasklet 루프(대상 조회 → 중복 판정·문구 렌더 → FCM 발송·이력 적재)으로 돌며 종료 코드로 결과를 알림
 - 책임 : 실행 시각·재시도·동시 실행 방지·실패 알림은 Workflow(Prefect). 대상 조회 조합과 커밋 단위(1건)는 `apps/batch`. 문구·톤·중복 판정 규칙과 발송 이력 엔티티는 `domain/notification`. 업로드 집계는 `domain/photo` 포트. FCM 은 기존 `FcmPushNotificationAdapter`
-- 변경하는 것 : `domain/notification`(모델·정책·`NotificationLog` 엔티티·포트), `domain/photo`(포트 메서드 2개), `apps/batch`(잡 3개), Flyway V35, Workflow flow 3개, GitOps(Secret 키, Notification Deployment 제거). 변경하지 않는 것 : 알림 API, 앱의 최근 알림 피드, 동의 모델(`tb_notification.push_agreed`), 발송 정책
+- 변경하는 것 : `domain/notification`(모델·정책·`NotificationLog` 엔티티·포트), `domain/photo`(포트 메서드 2개), `apps/batch`(잡 3개), Flyway V49, Workflow flow 3개, GitOps(Secret 키, Notification Deployment 제거). 변경하지 않는 것 : 알림 API, 앱의 최근 알림 피드, 동의 모델(`tb_notification.push_agreed`), 발송 정책
 - 가장 중요한 결정 : (1) 잡은 3개로 두고 종류를 잡 이름으로 드러냄 (2) 교차 도메인 조회는 포트 2개를 batch 가 조합함 (3) FCM 어댑터를 재사용하고 미설정은 조용한 SKIPPED 가 아니라 잡 실패로 (4) `notification_log` 는 이름과 데이터를 그대로 편입
 - 미결 : Prefect 가 지금 어느 환경 DB 를 가리키는지(전환 전제), FCM 페이로드가 바뀌는 것에 대한 앱 표시 확인, `notification_log` 의 `tb_` 접두 rename 시점
 
@@ -111,7 +111,7 @@ flowchart LR
 | 업로드 집계(soft-delete 제외) | | | | O | |
 | FCM 클라이언트, 발송 어댑터 | | | O (기존 infra/fcm) | | |
 | `tb_notification_hist` 적재 (`NotificationService.recordSentPush`) | | | O (기존) | | |
-| 스키마 migrate (V35) | | validate 만 | | | O (Flyway) |
+| 스키마 migrate (V49) | | validate 만 | | | O (Flyway) |
 | 최근 알림 피드 읽기 | | | | | O (기존) |
 | 공휴일 원천(CSV) 과 발송일 판정 | | O | | | |
 
@@ -131,7 +131,7 @@ flowchart LR
 - 중복 판정은 커밋된 `notification_log` 만 본다. execute() 1회 = 발송 1건 = 커밋 1건이고, 재실행 시 중복 창은 "발송 뒤 적재 전에 죽은 그 1건" 으로 한정된다
 - 잡은 멱등하다. 같은 `businessDate` 로 다시 돌리면 이미 적재된 유저는 `ALREADY_SENT` 로 걸러져 발송이 0건이다
 - 도메인 규칙(톤, 문구, 폴백, 중복 판정)은 `domain/notification` 의 순수 함수에만 있고 batch 는 조립만 한다
-- batch 는 Flyway `validate` 만 하고 migrate 는 api 가 한다. `notification_log` 는 V35 가 소유한다
+- batch 는 Flyway `validate` 만 하고 migrate 는 api 가 한다. `notification_log` 는 V49 가 소유한다
 - 발송 미설정(`PUSH_NOT_CONFIGURED`)은 잡 실패다. 조용히 전 건을 건너뛰고 COMPLETED 로 끝나는 경로는 없다
 
 ### 3.4 API Boundary
@@ -221,7 +221,7 @@ flowchart LR
 ### DEC-8. `notification_log` 는 이름·스키마 그대로 편입
 
 - Context : prod 에는 Notification 이 만든 `notification_log` 와 발송 이력 데이터가 있고, Notification 은 폐기 전까지 거기에 계속 쓴다
-- Decision : V35 가 `CREATE TABLE IF NOT EXISTS notification_log` 로 같은 DDL 을 편입한다. 테이블 이름은 `tb_` 접두 없이 유지한다
+- Decision : V49 가 `CREATE TABLE IF NOT EXISTS notification_log` 로 같은 DDL 을 편입한다. 테이블 이름은 `tb_` 접두 없이 유지한다
 - Alternatives : 지금 `tb_notification_log` 로 rename
 - Why : 전환 중 두 앱이 같은 테이블을 봐야 dedup 이 이어진다. V31 과 같은 편입 방식이라 새 패턴이 아니다
 - Trade-off : 테이블 명명 규약(`TB_`)과 어긋난 이름이 남는다
@@ -233,7 +233,7 @@ flowchart LR
 |---|---|---|---|
 | `tb_notification` (`user_id`, `device_token`, `push_agreed`) | Server (V21) | 읽기 | 동의자 페이지. `push_agreed = true AND user_id > ?` ORDER BY `user_id` LIMIT 100 |
 | `tb_photo_image` (`user_id`, `created_at`, `deleted_at`) | Server (V2, V12) | 읽기 | WEEKLY 의 D-7 당일 업로드, HOLIDAY 의 최근 1달 업로드, `[최근 업로드 요일]`. `@SQLRestriction` 으로 삭제 제외 |
-| `notification_log` | Notification 이 만들고 V35 로 편입 | 읽기·쓰기 | 중복 판정, 전 결과 적재. unique `(user_id, notification_type, business_date)` |
+| `notification_log` | Notification 이 만들고 V49 로 편입 | 읽기·쓰기 | 중복 판정, 전 결과 적재. unique `(user_id, notification_type, business_date)` |
 | `tb_notification_hist` | Server (V22) | 쓰기 | SUCCESS 만 적재. `type` 은 enum 이름 |
 | `BATCH_*` | Server (V31) | 쓰기 | 실행 이력. Notification 이 남긴 같은 잡 이름의 행과 `JOB_KEY` 가 달라 충돌 없음 |
 | `holidays.csv` | domain 리소스 (`HolidayRepository` 포트, CSV 어댑터) | 읽기 | `holiday_date,name,notify_offset_days` |
@@ -244,7 +244,7 @@ flowchart LR
 - domain/notification : 모델 8개, 정책 3개, `NotificationLog` 엔티티, `NotificationLogRepository`·`HolidayRepository` 포트와 어댑터(JPA, CSV), `NotificationRepository.findPushAgreedAfter`
 - domain/photo : `PhotoImageRepository.findUserIdsUploadedBetween`, `findLastUploadedAtByUserIds`
 - apps/batch : Job 3개(`job/`), Step 3개와 `PushNotificationTasklet`, Reader 3개(`tasklet/`), 스캔 범위에 `com.neki.domain.notification`, `com.neki.domain.photo.infra.persist`, `com.neki.config.firebase` 추가, `application-firebase.yaml` import, `modules:firebase` 의존
-- modules/postgres : V35
+- modules/postgres : V49
 - Team-Neki-Workflow : `flows/common/batch_job.py`(search-index 의 Job 실행을 일반화), flow 3개, deployment 3개, `docs/spec/notification-push.md`
 - Team-Neki-GitOps : `overlays/prefect/workflow-secret.example.yaml` 키 추가, `overlays/prod/notification-deployment.yaml` 제거
 - Team-Neki-Notification : 아카이브
@@ -291,7 +291,7 @@ failure isolation 단위는 발송 1건입니다. 어디서 실패해도 이미 
 
 | 단계 | 저장소 | 할 일 | 확인 |
 |---|---|---|---|
-| 1 | Server | PR 머지, api staging·prod 배포 (V35 적용) | `select count(*) from notification_log` 가 prod 에서 기존 건수 그대로, staging 에서 0 |
+| 1 | Server | PR 머지, api staging·prod 배포 (V49 적용) | `select count(*) from notification_log` 가 prod 에서 기존 건수 그대로, staging 에서 0 |
 | 2 | Server | `deploy-batch.yml` 로 batch 이미지 push | GitOps `images.env` 의 `NEKI_BATCH_IMAGE` 가 새 태그 |
 | 3 | GitOps | `prefect-workflow` Secret 에 `firebase-service-account.json` 키 추가 (클러스터 수동 apply), example 갱신 PR 머지 | `kubectl -n prefect get secret prefect-workflow -o jsonpath='{.data}' \| jq keys` 에 키 있음 |
 | 4 | Workflow | PR 머지 -> build.yml -> worker 재기동 -> deployment 3개 등록. 등록 직후 UI 에서 셋 다 pause (deploy.py 가 pause 를 보존함) | Prefect UI 에 `weekly-reminder/weekly-reminder` 등 3개, paused |
@@ -310,7 +310,7 @@ failure isolation 단위는 발송 1건입니다. 어디서 실패해도 이미 
 |---|---|
 | 실제 구현 | 코드 (`apps/batch/notification`, `domain/notification`) |
 | 잡별 동작 | `docs/lld/notification-push/*.md` |
-| 발송 이력 스키마 | Flyway V35 (`modules/postgres`) |
+| 발송 이력 스키마 | Flyway V49 (`modules/postgres`) |
 | 실행 계약 (one-shot, 종료 코드) | BACKEND-128, `docs/superpowers/specs/2026-09-23-batch-module-design.md` |
 | 스케줄과 Job 매니페스트 | Team-Neki-Workflow `docs/spec/notification-push.md` |
 | 완료 판정 | `docs/oracle/notification-push-jobs.md` |
@@ -340,7 +340,7 @@ failure isolation 단위는 발송 1건입니다. 어디서 실패해도 이미 
 | `TestNotificationController` | Prefect·api 로 | 잡 수동 기동은 `prefect deployment run`, 단건 푸시는 `POST /api/notifications/push` |
 | `HolidayLoader`, `holidays.csv` | 이식 | `HolidayRepository` 포트 + `CsvHolidayRepositoryAdapter` (domain 리소스 CSV, 빈 생성 시 읽음) |
 | `application.yml` 플래그·cron, `application-prod.yml` | 흡수 | cron -> Prefect, datasource·Firebase 경로는 기존 yaml 과 동일 |
-| Flyway V1 / V2 / V3 | 편입 / 이미 V31 / 불필요 | V35 |
+| Flyway V1 / V2 / V3 | 편입 / 이미 V31 / 불필요 | V49 |
 | prod `notification_log` 데이터, `BATCH_*` 이력 | 인계 | 전환 당일 dedup 유지 |
 | `flyway_schema_history_notification` | 잔존 | 후속 티켓 |
 | Testcontainers 테스트 | H2 로 | 저장소 관례 |

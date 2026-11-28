@@ -18,8 +18,8 @@
 
 | id | 종류 | 판정 |
 |---|---|---|
-| O-A-1 | auto | `test -f modules/postgres/src/main/resources/db/migration/V35__create_notification_log_table.sql` 종료코드 0, V35 보다 큰 번호 없음 : `ls modules/postgres/src/main/resources/db/migration \| grep -cE "^V3[6-9]__\|^V[4-9][0-9]__"` = 0 |
-| O-A-2 | auto | 편입 방식 : `grep -c "CREATE TABLE IF NOT EXISTS notification_log" modules/postgres/src/main/resources/db/migration/V35__create_notification_log_table.sql` = 1, `grep -c "uq_notification_log_user_type_date" ...V35...sql` = 1 |
+| O-A-1 | auto | `test -f modules/postgres/src/main/resources/db/migration/V49__create_notification_log_table.sql` 종료코드 0, 버전 중복 없음 : `ls modules/postgres/src/main/resources/db/migration \| sed -E 's/__.*//' \| sort \| uniq -d \| wc -l` = 0 |
+| O-A-2 | auto | 편입 방식 : `grep -c "CREATE TABLE IF NOT EXISTS notification_log" modules/postgres/src/main/resources/db/migration/V49__create_notification_log_table.sql` = 1, `grep -c "uq_notification_log_user_type_date" ...V49...sql` = 1 |
 | O-A-3 | auto | 엔티티 컬럼명 전부 snake_case : `grep -ohE 'name = "[^"]+"' domain/src/main/kotlin/com/neki/domain/notification/models/NotificationLog.kt \| grep -c "[A-Z]"` = 0 |
 | O-A-4 | auto | 엔티티에 `unique = true` 없고 `@Table(uniqueConstraints` 로 선언 : `grep -c "unique = true" domain/src/main/kotlin/com/neki/domain/notification/models/NotificationLog.kt` = 0, `grep -c "uniqueConstraints" 같은파일` = 1 |
 | O-A-5 | auto | 포트 메서드 : `grep -c "fun findPushAgreedAfter" domain/src/main/kotlin/com/neki/domain/notification/repository/NotificationRepository.kt` = 1, `grep -cE "fun findUserIdsUploadedBetween\|fun findLastUploadedAtByUserIds" domain/src/main/kotlin/com/neki/domain/photo/repository/PhotoImageRepository.kt` = 2, `grep -cE "fun exists\|fun save" domain/src/main/kotlin/com/neki/domain/notification/repository/NotificationLogRepository.kt` = 2, `grep -c "fun findByNotifyDate" domain/src/main/kotlin/com/neki/domain/notification/repository/HolidayRepository.kt` = 1 |

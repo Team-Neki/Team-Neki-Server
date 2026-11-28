@@ -84,7 +84,7 @@ when (val decision = NotificationProcessor.decide(target, type, alreadySent, bus
 
 ## 7. 적재 테이블
 
-### `notification_log` (V35, `NotificationLog` 엔티티)
+### `notification_log` (V49, `NotificationLog` 엔티티)
 
 | 컬럼 | 타입 | 엔티티 |
 |---|---|---|
@@ -119,7 +119,7 @@ java -jar neki-batch.jar --spring.batch.job.name=weekendExploreJob businessDate=
 - 설정 (`application.yaml`) : `application-firebase.yaml` import. 공휴일 CSV 경로는 `neki.notification.holiday-csv` (기본 `holidays.csv`. 테스트만 `holidays-test.csv` 로 바꿈)
 - Firebase : staging/prod 는 `file:/etc/firebase/firebase-service-account.json`. batch Job 파드는 Secret `prefect-workflow` 의 `firebase-service-account.json` 키를 그 경로에 마운트 (Workflow 의 Job 매니페스트)
 
-로컬 실행 (api 가 먼저 V35 를 적용해 둔 뒤) :
+로컬 실행 (api 가 먼저 V49 를 적용해 둔 뒤) :
 
 ```bash
 ./gradlew :apps:batch:bootRun --args="--spring.batch.job.name=weekendExploreJob businessDate=2026-10-06"
@@ -140,7 +140,7 @@ java -jar neki-batch.jar --spring.batch.job.name=weekendExploreJob businessDate=
 | 발송 이력 | `domain/.../notification/models/NotificationLog.kt`, `repository/NotificationLogRepository.kt`, `infra/persist/NotificationLogRepositoryAdapter.kt` |
 | 동의자 페이지 | `domain/.../notification/repository/NotificationRepository.kt` `findPushAgreedAfter` |
 | 업로드 집계 | `domain/.../photo/repository/PhotoImageRepository.kt` `findUserIdsUploadedBetween`, `findLastUploadedAtByUserIds` |
-| 스키마 | `modules/postgres/src/main/resources/db/migration/V35__create_notification_log_table.sql` |
+| 스키마 | `modules/postgres/src/main/resources/db/migration/V49__create_notification_log_table.sql` |
 
 ## 10. 테스트
 

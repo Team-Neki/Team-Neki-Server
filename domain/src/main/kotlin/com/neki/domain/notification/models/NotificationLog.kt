@@ -17,7 +17,7 @@ import java.time.LocalDate
  * fileName       : NotificationLog
  * author         : koo
  * date           : 2026. 10. 6.
- * description    : 배치 발송 이력 (notification_log, V35). 전 결과를 남기며 (user_id, type, business_date) 가 중복 방지 키다.
+ * description    : 배치 발송 이력 (notification_log, V49). 전 결과를 남기며 (user_id, type, business_date) 가 중복 방지 키다.
  *                  created_at/updated_at 이 없는 테이블이라 BaseTimeEntity 를 상속하지 않는다
  */
 @Entity
