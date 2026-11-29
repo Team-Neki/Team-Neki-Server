@@ -56,7 +56,8 @@ class PoseRepositoryAdapter(
 
     override fun findAll(query: PoseQuery.GetAllPoses): List<Pose> = queryRepository.findAll(query)
 
-    override fun count(query: PoseQuery.GetAllPoses): Long = queryRepository.count(query)
+    override fun count(query: PoseQuery.GetAllPoses): Long =
+        queryRepository.countFilteredPoses(query.headCount, query.relation)
 
     override fun existsPose(poseId: Long): Boolean = jpaRepository.existsById(poseId)
 
