@@ -44,20 +44,24 @@ class IssueShareLinkUseCaseTest {
     }
 
     @Test
-    @DisplayName("살아있는 링크가 있으면 재사용하고 새로 만들지 않는다")
-    fun `살아있는 링크가 있으면 재사용한다`() {
+    @DisplayName("살아있는 링크가 있으면 설정된 만료 기간으로 연장해 재사용하고 새로 만들지 않는다")
+    fun `살아있는 링크가 있으면 만료를 연장해 재사용한다`() {
         // Given
         val existing =
             ShareLink(token = "reused", userId = 1L, photoId = 2L, expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0))
+        val renewed =
+            ShareLink(token = "reused", userId = 1L, photoId = 2L, expiresAt = LocalDateTime.of(2026, 12, 4, 0, 0))
         every { photoClient.findSharablePhoto(1L, 2L) } returns photo
         every { shareService.requireOwnedPhoto(photo) } returns photo
         every { shareService.findReusableLink(command, any()) } returns existing
+        every { shareService.renewLink(existing, any(), Duration.ofDays(3)) } returns renewed
 
         // When
         val result: ShareResult.IssueShareLink = useCase.execute(command)
 
         // Then
-        result shouldBe ShareResult.IssueShareLink(token = "reused", expiresAt = existing.expiresAt)
+        result shouldBe ShareResult.IssueShareLink(token = "reused", expiresAt = renewed.expiresAt)
+        verify(exactly = 1) { shareService.renewLink(existing, any(), Duration.ofDays(3)) }
         verify(exactly = 0) { shareService.createLink(any(), any(), any()) }
     }
 
@@ -78,6 +82,7 @@ class IssueShareLinkUseCaseTest {
         // Then
         result.token shouldBe "new"
         verify(exactly = 1) { shareService.createLink(command, any(), Duration.ofDays(3)) }
+        verify(exactly = 0) { shareService.renewLink(any(), any(), any()) }
     }
 
     @Test

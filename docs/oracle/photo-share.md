@@ -16,7 +16,7 @@
 
 | id | 종류 | 판정 |
 |---|---|---|
-| O-A-1 | auto | 발급 E2E 통과 (소유자만, 재사용, 만료/삭제 링크 시 신규 발급, url = 공유 웹페이지 `https://neki-share.suitestudy.com/s/{token}` (test 프로필은 prod 와 같이 쿼리 없음), D-04, 비인증 403 D-996, 검증 오류) : `./gradlew :apps:api:test --tests 'com.neki.api.e2e.share.IssueShareLinkE2ETest' -q` 종료코드 0 |
+| O-A-1 | auto | 발급 E2E 통과 (소유자만, 재사용 시 같은 토큰에 만료를 발급 시점 +7일로 연장, 만료/삭제 링크 시 신규 발급, url = 공유 웹페이지 `https://neki-share.suitestudy.com/s/{token}` (test 프로필은 prod 와 같이 쿼리 없음), D-04, 비인증 403 D-996, 검증 오류) : `./gradlew :apps:api:test --tests 'com.neki.api.e2e.share.IssueShareLinkE2ETest' -q` 종료코드 0 |
 | O-A-2 | auto | 조회 E2E 통과 (200 헤더, Security 캐시 헤더 미중복, 404/410, Accept: image/*, HEAD, /file 캐시 헤더 불변) : `./gradlew :apps:api:test --tests 'com.neki.api.e2e.share.ViewSharedImageE2ETest' -q` 종료코드 0 |
 | O-A-3 | auto | ArchUnit 통과 (share 등록) : `./gradlew :apps:api:test --tests 'com.neki.api.rule.ArchitectureRulesTest' -q` 종료코드 0 |
 | O-A-4 | auto | 단위 테스트 통과 : `./gradlew :domain:test --tests 'com.neki.domain.share.*' -q` 와 `./gradlew :apps:api:test --tests 'com.neki.api.share.*' -q` 종료코드 0 |

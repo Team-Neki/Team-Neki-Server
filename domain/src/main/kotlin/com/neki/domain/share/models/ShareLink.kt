@@ -39,7 +39,7 @@ class ShareLink(
     val photoId: Long,
 
     @Column(name = "expires_at", nullable = false)
-    val expiresAt: LocalDateTime,
+    var expiresAt: LocalDateTime,
 
     @Column(name = "deleted_at", nullable = true)
     var deletedAt: LocalDateTime? = null,
@@ -50,14 +50,22 @@ class ShareLink(
     fun remaining(now: LocalDateTime): Duration =
         if (isExpired(now)) Duration.ZERO else Duration.between(now, expiresAt)
 
+    /** 재발급 요청 시점부터 validFor 만큼 만료를 다시 잡는다. 토큰은 그대로 둔다 */
+    fun renew(now: LocalDateTime, validFor: Duration) {
+        expiresAt = expiresAtFrom(now, validFor)
+    }
+
     companion object {
-        /** expiresAt 은 초 단위로 자른다. X-Share-Expires-At 헤더 포맷과 DB/메모리 값을 맞추기 위함 */
         fun issue(token: String, userId: Long, photoId: Long, now: LocalDateTime, validFor: Duration): ShareLink =
             ShareLink(
                 token = token,
                 userId = userId,
                 photoId = photoId,
-                expiresAt = now.plus(validFor).truncatedTo(ChronoUnit.SECONDS),
+                expiresAt = expiresAtFrom(now, validFor),
             )
+
+        /** expiresAt 은 초 단위로 자른다. X-Share-Expires-At 헤더 포맷과 DB/메모리 값을 맞추기 위함 */
+        private fun expiresAtFrom(now: LocalDateTime, validFor: Duration): LocalDateTime =
+            now.plus(validFor).truncatedTo(ChronoUnit.SECONDS)
     }
 }

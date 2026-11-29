@@ -140,4 +140,19 @@ class ShareServiceTest :
             // Then
             result shouldBeSameInstanceAs alive
         }
+
+        test("renewLink - 같은 토큰을 유지하고 만료를 (now + expiration) 초 단위로 다시 잡아 저장한다") {
+            // Given
+            val alive: ShareLink = link(expiresAt = now.plusDays(1))
+            every { shareLinkRepository.save(alive) } returns alive
+            val nowWithNanos: LocalDateTime = now.withNano(123_456_789)
+
+            // When
+            val result: ShareLink = shareService.renewLink(alive, nowWithNanos, Duration.ofDays(7))
+
+            // Then
+            result.token shouldBe validToken
+            result.expiresAt shouldBe now.plusDays(7)
+            verify(exactly = 1) { shareLinkRepository.save(alive) }
+        }
     })

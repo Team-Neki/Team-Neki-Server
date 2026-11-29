@@ -17,7 +17,7 @@ import java.time.LocalDateTime
  * fileName       : ShareService
  * author         : darren
  * date           : 2026. 11. 26.
- * description    : 공유 링크 도메인 서비스. 발급·재사용과 공개 조회 판정(404/410)을 맡는다.
+ * description    : 공유 링크 도메인 서비스. 발급·재사용(만료 연장)과 공개 조회 판정(404/410)을 맡는다.
  *
  * | 상황                              | 결과              |
  * |-----------------------------------|-------------------|
@@ -40,6 +40,12 @@ class ShareService(
 
     fun findReusableLink(command: ShareCommand.IssueShareLink, now: LocalDateTime): ShareLink? =
         shareLinkRepository.getLatestAlive(command.userId, command.photoId, now)
+
+    /** 재사용하는 링크의 만료를 (now + expiration) 으로 다시 잡아 저장한다 */
+    fun renewLink(link: ShareLink, now: LocalDateTime, expiration: Duration): ShareLink {
+        link.renew(now, expiration)
+        return shareLinkRepository.save(link)
+    }
 
     fun createLink(command: ShareCommand.IssueShareLink, now: LocalDateTime, expiration: Duration): ShareLink =
         shareLinkRepository.save(

@@ -91,7 +91,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         }
 
         @Test
-        @DisplayName("같은 사진을 다시 공유하면 같은 토큰과 만료를 돌려주고 행이 늘지 않는다")
+        @DisplayName("같은 사진을 다시 공유하면 같은 토큰을 돌려주고 행이 늘지 않는다")
         fun givenAlreadyShared_whenIssueAgain_thenReusesToken() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
@@ -102,7 +102,27 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
 
             // then
             second.path<String>("data.token") shouldBe first.path<String>("data.token")
-            second.path<String>("data.expiresAt") shouldBe first.path<String>("data.expiresAt")
+            shareLinkRepository.count() shouldBe 1L
+        }
+
+        @Test
+        @DisplayName("살아있는 링크를 다시 발급하면 같은 토큰을 주고 만료를 발급 시점부터 7일로 연장한다")
+        fun givenAliveLink_whenIssueAgain_thenRenewsExpiration() {
+            // given
+            val (photo, _) = createSharablePhoto(testUser.id!!)
+            val alive: ShareLink =
+                saveShareLink(testUser.id!!, photo.id!!, expiresAt = LocalDateTime.now().plusDays(1))
+
+            // when
+            val response: ExtractableResponse<Response> = issue(photo.id!!)
+
+            // then
+            response.statusCode() shouldBe HttpStatus.OK.value()
+            response.path<String>("data.token") shouldBe alive.token
+            val expiresAt: LocalDateTime = LocalDateTime.parse(response.path<String>("data.expiresAt"))
+            Duration.between(LocalDateTime.now().plusDays(7), expiresAt).seconds.shouldBeBetween(-60, 60)
+            val stored: ShareLink = shareLinkRepository.findById(alive.id!!).get()
+            stored.expiresAt shouldBe expiresAt
             shareLinkRepository.count() shouldBe 1L
         }
 
