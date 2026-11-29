@@ -17,6 +17,6 @@ class SwaggerConfig {
     @Bean
     fun adminApi(): GroupedOpenApi = GroupedOpenApi.builder()
         .group("admin")
-        .pathsToMatch("/api/**")
+        .pathsToMatch("/admin/**")
         .build()
 }
