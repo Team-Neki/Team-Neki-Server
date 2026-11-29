@@ -2,8 +2,8 @@ package com.neki.api.map.api.dto
 
 import com.neki.api.map.application.dto.MapResult
 import com.neki.core.code.ResultCode
-import com.neki.core.domain.vo.BranchName
 import com.neki.core.exception.BusinessException
+import com.neki.domain.common.vo.BranchName
 import com.neki.domain.map.dto.MapCommand
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.PhotoBoothKey
