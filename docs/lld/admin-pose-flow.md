@@ -23,6 +23,16 @@
 
 `DELETE /admin/pose/{poseId}`는 `TB_POSE.deleted_at`을 채우는 soft delete 입니다(V50). `Pose`의 `@SQLRestriction("deleted_at IS NULL")`로 어드민 목록과 앱의 목록·상세·랜덤·스크랩 목록에서 함께 빠집니다. 사용자 스크랩 행과 media 는 지우지 않습니다. `uk_pose_source_key`는 살아있는 행에만 거는 partial unique index 라 삭제된 포즈의 sourceKey 는 다시 등록할 수 있고, 사전 검사(`findExistingSourceKeys`)도 같은 범위를 봅니다. 없거나 이미 삭제된 포즈는 400 `NOT_FOUND`입니다.
 
+삭제는 `[AdminPoseDelete] poseId sourceKey mediaId adminId` INFO 로그를 남깁니다. 복구 API 는 없고 `UPDATE tb_pose SET deleted_at = NULL WHERE id = ?` 수동 SQL 로 되돌립니다. 그 사이 같은 sourceKey 가 재등록됐다면 partial unique index 에 걸려 실패하므로 재등록된 포즈를 먼저 정리합니다.
+
+삭제된 포즈의 media 는 재등록에 다시 쓸 수 있습니다. `validateMediaNotInUse` 도 `@SQLRestriction` 으로 살아있는 포즈만 보므로, 삭제 후 같은 mediaId 로 다시 등록해 headCount·relation 을 정정할 수 있습니다. 그 대신 삭제된 행과 살아있는 행이 같은 media 를 가리킬 수 있으므로, 삭제된 포즈의 media·S3 객체를 정리할 때는 `deleted_at IS NULL` 인 포즈가 같은 `media_id` 를 참조하는지 먼저 확인합니다.
+
+삭제는 앱 목록에서 포즈를 빼는 것이고 이미지를 내리지는 않습니다. apps/api 의 `/file/image/{storageKey}` 는 공개 경로라 포즈·media 상태를 보지 않으므로, 이미 URL 을 받은 클라이언트에는 이미지가 계속 내려갑니다. 부적절한 이미지를 차단해야 하면 삭제에 더해 아래를 수동으로 합니다.
+
+1. 살아있는 포즈가 같은 media 를 참조하지 않는지 확인 : `SELECT id FROM tb_pose WHERE media_id = ? AND deleted_at IS NULL` 이 0건
+2. S3 객체 삭제 : `aws s3api delete-object --bucket "$BUCKET" --key "<storage_key>"`
+3. 캐시 만료 대기 : 응답의 `Cache-Control` 과 서버 바이너리 캐시(POSE 는 `MediaType.POSE.cacheTtl` 24시간)가 지날 때까지 기존 URL 이 응답할 수 있음
+
 ## 이미지 변경
 
 `PATCH /admin/pose/{poseId}`의 body는 `{ "mediaId": n }`이며 mediaId는 필수입니다. `PoseService.updatePoseMedia`가 포즈를 조회하고 `Pose.changeMedia`로 교체합니다. dirty checking과 `@DynamicUpdate`로 media_id 변경을 저장합니다. 하나의 media는 한 포즈에만 연결합니다. 등록과 교체 모두 다른 포즈가 쓰는 mediaId면 400 `INVALID_PARAMETER`로 거부합니다. 지금 쓰는 mediaId를 그대로 보내면 이 검사를 하지 않습니다.

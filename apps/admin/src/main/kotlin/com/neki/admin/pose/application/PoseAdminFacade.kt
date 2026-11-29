@@ -12,6 +12,8 @@ import com.neki.domain.pose.dto.PoseCommand
 import com.neki.domain.pose.dto.PoseQuery
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.service.PoseService
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -29,6 +31,7 @@ class PoseAdminFacade(
     private val mediaVerifier: AdminMediaVerifier,
     private val mediaService: MediaService,
 ) {
+    private val log: Logger = LoggerFactory.getLogger(javaClass)
 
     fun getPoses(query: PoseQuery.GetAllPoses): PoseAdminResult.GetPoses {
         val page: CountedPage<Pose> = poseService.listAllPoses(query)
@@ -77,9 +80,17 @@ class PoseAdminFacade(
         }
     }
 
+    // 복구 API 가 없는 변경이라 누가 어떤 포즈를 지웠는지 로그로 남긴다
     @Transactional
-    fun deletePose(command: PoseCommand.DeletePose) {
-        poseService.deletePose(command)
+    fun deletePose(command: PoseCommand.DeletePose, adminId: Long) {
+        val pose: Pose = poseService.deletePose(command)
+        log.info(
+            "[AdminPoseDelete] poseId={} sourceKey={} mediaId={} adminId={}",
+            pose.id,
+            pose.sourceKey,
+            pose.mediaId,
+            adminId,
+        )
     }
 
     @Transactional

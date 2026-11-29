@@ -81,13 +81,16 @@ class PoseService(private val poseRepository: PoseRepository) {
     /**
      * soft delete 라 사용자 스크랩과 media 는 남긴다. 이미 삭제된 포즈는 조회되지 않아 NOT_FOUND 다.
      */
-    fun deletePose(command: PoseCommand.DeletePose) {
+    fun deletePose(command: PoseCommand.DeletePose): Pose {
         val pose: Pose = poseRepository.findById(command.poseId) ?: throw BusinessException(ResultCode.NOT_FOUND)
         pose.softDelete()
+        return pose
     }
 
     /**
      * 하나의 media 는 한 포즈에만 연결한다. 여러 포즈가 공유하면 한 포즈의 media 를 정리할 때 다른 포즈의 이미지도 사라진다.
+     * 삭제(soft delete)된 포즈는 @SQLRestriction 으로 보지 않으므로 그 media 는 재등록에 다시 쓸 수 있다(삭제 후 재등록으로 정정).
+     * 따라서 삭제된 포즈의 media 를 정리할 때는 살아있는 포즈가 참조하는지 먼저 확인해야 한다 (docs/lld/admin-pose-flow.md).
      */
     fun validateMediaNotInUse(mediaIds: List<Long>) {
         if (poseRepository.existsByMediaIdIn(mediaIds)) {

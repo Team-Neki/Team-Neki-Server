@@ -8,6 +8,7 @@ import com.neki.core.api.dto.BaseResponse
 import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -49,8 +50,11 @@ class PoseAdminController(private val poseAdminFacade: PoseAdminFacade) {
         """,
     )
     @DeleteMapping("/{poseId}")
-    fun deletePose(@PathVariable poseId: Long): BaseResponse<Any> {
-        poseAdminFacade.deletePose(PoseAdminConverter.toDeleteCommand(poseId))
+    fun deletePose(
+        @AuthenticationPrincipal(expression = "userId") adminId: Long,
+        @PathVariable poseId: Long,
+    ): BaseResponse<Any> {
+        poseAdminFacade.deletePose(PoseAdminConverter.toDeleteCommand(poseId), adminId)
         return BaseResponse(data = null)
     }
 
