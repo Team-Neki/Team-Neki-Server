@@ -13,8 +13,7 @@ import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.PrecisionModel
 
 /**
- * 관리자 수동 등록 지점. apps:admin 만 쓰므로 @Component 를 붙이지 않고 admin 이 빈으로 등록한다.
- * (apps:api 는 com.neki 전체를 스캔하는데 이 리포지터리의 구현이 없다)
+ * 관리자 수동 등록 지점. apps:admin 만 쓰므로 @Component 를 붙이지 않고 admin 의 DomainServiceConfig 가 빈으로 등록한다.
  */
 class ManualPhotoBoothService(private val manualPhotoBoothRepository: ManualPhotoBoothRepository) {
 

@@ -1,8 +1,8 @@
-package com.neki.admin.map.infra.persist
+package com.neki.domain.map.infra.persist
 
-import com.neki.admin.map.infra.persist.jpa.JpaManualPhotoBoothRepository
-import com.neki.admin.map.infra.persist.jpa.ManualPhotoBoothQueryRepository
 import com.neki.domain.map.dto.ManualPhotoBoothQuery
+import com.neki.domain.map.infra.persist.jpa.JpaManualPhotoBoothRepository
+import com.neki.domain.map.infra.persist.jpa.ManualPhotoBoothQueryRepository
 import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.map.repository.ManualPhotoBoothRepository
 import org.springframework.data.repository.findByIdOrNull

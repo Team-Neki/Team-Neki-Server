@@ -6,7 +6,7 @@
 
 ## 구현 구조
 
-`map/api`의 Controller·Dto·Mapper가 요청을 변환하고 `AdminManualPhotoBoothFacade`가 트랜잭션 경계를 잡아 `:domain`의 `ManualPhotoBoothService`에 위임합니다. `ManualPhotoBoothService`는 apps:admin 만 쓰므로 `@Component`를 붙이지 않고 `DomainServiceConfig`에서 등록합니다(apps:api 는 `com.neki` 전체를 스캔하지만 이 리포지터리의 구현이 없습니다). `map/infra/persist`는 `ManualPhotoBoothRepository` 구현과 JPA·QueryDSL 조회를 소유합니다.
+`map/api`의 Controller·Dto·Mapper가 요청을 변환하고 `AdminManualPhotoBoothFacade`가 트랜잭션 경계를 잡아 `:domain`의 `ManualPhotoBoothService`에 위임합니다. `ManualPhotoBoothService`는 apps:admin 만 쓰므로 `@Component`를 붙이지 않고 `DomainServiceConfig`에서 등록합니다. `ManualPhotoBoothRepository` 구현(`ManualPhotoBoothRepositoryAdapter`)과 JPA·QueryDSL 조회는 구현이 하나뿐이라 layering-policy 대로 `:domain`의 `map/infra/persist`에 두고, admin 은 `@Import`와 `@EnableJpaRepositories`로 가져옵니다. `com.neki.domain`을 스캔하는 apps:api·apps:batch 에도 빈이 올라가지만 엔티티는 이미 두 앱의 스캔 범위라 추가로 요구하는 것은 없습니다.
 
 | Method | Path | 동작 |
 | --- | --- | --- |

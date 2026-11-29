@@ -1,4 +1,4 @@
-package com.neki.admin.map.infra.persist.jpa
+package com.neki.domain.map.infra.persist.jpa
 
 import com.neki.domain.map.dto.ManualPhotoBoothQuery
 import com.neki.domain.map.models.ManualPhotoBooth

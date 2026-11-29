@@ -2,8 +2,8 @@ package com.neki.admin.map
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.neki.admin.auth.AdminTestSession
-import com.neki.admin.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.core.code.ResultCode
+import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.domain.map.models.Brand
 import com.neki.domain.media.infra.persist.jpa.JpaMediaRepository
 import com.neki.domain.media.models.Media
