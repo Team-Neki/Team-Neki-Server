@@ -23,6 +23,8 @@ class SessionSecurityConfig {
         .csrf { it.disable() }
         .authorizeHttpRequests {
             it.requestMatchers("$AUTHORIZATION_PATH/*", CALLBACK_PATH).permitAll()
+            // Prometheus 수집과 probe 용. Service 가 ClusterIP 이고 Next 는 /admin/** 만 중계하므로 외부에 열리지 않는다.
+            it.requestMatchers(HttpMethod.GET, "/actuator/health/**", "/actuator/prometheus").permitAll()
             // prod 는 springdoc 을 끄므로 이 경로는 404 다. local·staging 에서만 문서가 열린다.
             it.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
             it.requestMatchers(HttpMethod.GET, "/admin/auth/me").authenticated()

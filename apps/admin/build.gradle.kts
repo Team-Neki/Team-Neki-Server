@@ -22,6 +22,9 @@ dependencies {
     implementation("org.flywaydb:flyway-core")
     implementation("io.swagger.core.v3:swagger-annotations:2.2.22")
     implementation("io.micrometer:micrometer-core")
+    // apps/api 와 같은 방식으로 /actuator/prometheus 를 노출한다
+    runtimeOnly("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
     testImplementation("com.tngtech.archunit:archunit-junit5:1.3.0")
     testRuntimeOnly("com.h2database:h2")
