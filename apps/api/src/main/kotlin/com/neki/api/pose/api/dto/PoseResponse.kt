@@ -25,6 +25,8 @@ object PoseResponse {
         data class Item(
             @field:Schema(description = "포즈 ID", example = "1")
             val poseId: Long,
+            @field:Schema(description = "media ID", example = "10")
+            val mediaId: Long,
             @field:Schema(description = "인원 수", example = "ONE")
             val headCount: HeadCount,
             @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")
@@ -52,6 +54,8 @@ object PoseResponse {
     data class GetPose(
         @field:Schema(description = "포즈 ID", example = "1")
         val poseId: Long,
+        @field:Schema(description = "media ID", example = "10")
+        val mediaId: Long,
         @field:Schema(description = "인원 수", example = "ONE")
         val headCount: HeadCount,
         @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")

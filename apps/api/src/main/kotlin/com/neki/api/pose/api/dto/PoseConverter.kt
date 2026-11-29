@@ -72,6 +72,7 @@ object PoseConverter {
             items = result.poses.map {
                 PoseResponse.GetPoses.Item(
                     poseId = it.poseId,
+                    mediaId = it.mediaId,
                     headCount = it.headCount,
                     imageUrl = toImageUrl(it.storageKey),
                     scrap = it.scrap,
@@ -87,6 +88,7 @@ object PoseConverter {
 
         fun toGetPoseResponse(result: PoseResult.GetPose): PoseResponse.GetPose = PoseResponse.GetPose(
             poseId = result.poseId,
+            mediaId = result.mediaId,
             headCount = result.headCount,
             imageUrl = toImageUrl(result.storageKey),
             scrap = result.scrap,

@@ -65,6 +65,7 @@ class GetRandomPoseE2ETest : PoseE2ETestBase() {
                 .statusCode(HttpStatus.OK.value())
                 .body("resultCode", equalTo(ResultCode.SUCCESS.code))
                 .body("data.poseId", equalTo(pose.id!!.toInt()))
+                .body("data.mediaId", equalTo(pose.mediaId.toInt()))
                 .body("data.headCount", equalTo("ONE"))
                 .body("data.imageUrl", startsWith("/file/image/"))
                 .body("data.scrap", equalTo(false))
