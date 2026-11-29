@@ -20,7 +20,8 @@
 
 `PATCH /admin/brand/{brandId}`는 null 필드를 "변경하지 않음"으로 해석합니다.
 
-- 넘긴 필드만 변경: name, code, mediaId, supportAndroidQr, supportIosQr, exposeToMap
+- 넘긴 필드만 변경: name, mediaId, supportAndroidQr, supportIosQr, exposeToMap
+- code 는 수집 원천 키와 즐겨찾기의 일부라 받지 않음 (요청에 넣어도 무시)
 - 전부 null이면 `BrandCommand.UpdateBrand.hasNoChanges`가 `INVALID_PARAMETER`로 판정
 - 엔티티 변경은 `Brand.updateInfo`가 담당하며 null 인자를 무시
 
