@@ -69,6 +69,7 @@ class BrandAdminMediaFlowTest {
 
     @BeforeEach
     fun setUp() {
+        jdbcTemplate.update("DELETE FROM TB_PHOTO_BOOTH_MANUAL")
         jdbcTemplate.update("DELETE FROM tb_photo_booth_search_read")
         jdbcTemplate.update("DELETE FROM tb_photo_booth_search_write")
         brandRepository.deleteAll()
@@ -298,7 +299,7 @@ class BrandAdminMediaFlowTest {
     @Test
     fun referencedBrandCannotBeDeleted() {
         val brand = seedBrand()
-        jdbcTemplate.update("INSERT INTO TB_PHOTO_BOOTH_MANUAL (id, brand_id) VALUES (?, ?)", 999L, brand.id)
+        jdbcTemplate.update("$INSERT_MANUAL_BOOTH, NULL)", 999L, brand.id)
 
         mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isBadRequest)
@@ -310,11 +311,7 @@ class BrandAdminMediaFlowTest {
     @DisplayName("삭제된 수동 지점만 남은 브랜드는 삭제할 수 있다")
     fun brandWithOnlyDeletedManualBoothCanBeDeleted() {
         val brand = seedBrand()
-        jdbcTemplate.update(
-            "INSERT INTO TB_PHOTO_BOOTH_MANUAL (id, brand_id, deleted_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
-            998L,
-            brand.id,
-        )
+        jdbcTemplate.update("$INSERT_MANUAL_BOOTH, CURRENT_TIMESTAMP)", 998L, brand.id)
 
         mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isOk)
@@ -373,5 +370,12 @@ class BrandAdminMediaFlowTest {
     companion object {
         // seedMedia 가 만드는 미디어 ID(1부터)와 겹치지 않아야 로고 교체로 판정된다
         private const val SEED_MEDIA_ID = 0L
+
+        // deleted_at 을 마지막 값으로 이어 붙여 쓴다
+        private const val INSERT_MANUAL_BOOTH =
+            "INSERT INTO TB_PHOTO_BOOTH_MANUAL " +
+                "(id, brand_id, branch_name, address, location, created_at, updated_at, deleted_at) " +
+                "VALUES (?, ?, '강남점', '서울 강남구', CAST('SRID=4326;POINT (127 37)' AS GEOMETRY), " +
+                "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP"
     }
 }
