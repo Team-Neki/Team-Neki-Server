@@ -12,6 +12,8 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
 import java.net.URI
+import java.time.Duration
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -32,6 +34,9 @@ object ShareConverter {
 
         fun toViewSharedImageQuery(token: String): ShareQuery.ViewSharedImage =
             ShareQuery.ViewSharedImage(token = token)
+
+        fun toHeadSharedImageQuery(token: String): ShareQuery.HeadSharedImage =
+            ShareQuery.HeadSharedImage(token = token)
     }
 
     @Component
@@ -63,7 +68,7 @@ object ShareConverter {
          * 404/410 은 ExceptionHandler 가 만들며 공통 헤더를 붙이지 않는다.
          */
         fun toSharedImageResponse(result: ShareResult.ViewSharedImage): ResponseEntity<ByteArray> {
-            val common: HttpHeaders = commonHeaders(result)
+            val common: HttpHeaders = commonHeaders(result.maxAge, result.expiresAt)
 
             return when (val content: SharedImageContent = result.content) {
                 is SharedImageContent.Binary -> ResponseEntity.ok()
@@ -81,9 +86,16 @@ object ShareConverter {
             }
         }
 
-        private fun commonHeaders(result: ShareResult.ViewSharedImage): HttpHeaders = HttpHeaders().apply {
-            cacheControl = CacheControl.maxAge(result.maxAge.seconds, TimeUnit.SECONDS).cachePrivate().headerValue
-            set(SHARE_EXPIRES_AT_HEADER, result.expiresAt.atZone(SHARE_ZONE).format(EXPIRES_AT_FORMATTER))
+        /**
+         * HEAD 는 이미지를 읽지 않으므로 공통 헤더만 붙인다. Content-Type/Content-Length 는 없다.
+         * 공유 웹은 HEAD 에서 상태코드와 X-Share-Expires-At 만 읽는다.
+         */
+        fun toSharedImageHeadResponse(result: ShareResult.HeadSharedImage): ResponseEntity<Void> =
+            ResponseEntity.ok().headers(commonHeaders(result.maxAge, result.expiresAt)).build()
+
+        private fun commonHeaders(maxAge: Duration, expiresAt: LocalDateTime): HttpHeaders = HttpHeaders().apply {
+            cacheControl = CacheControl.maxAge(maxAge.seconds, TimeUnit.SECONDS).cachePrivate().headerValue
+            set(SHARE_EXPIRES_AT_HEADER, expiresAt.atZone(SHARE_ZONE).format(EXPIRES_AT_FORMATTER))
             // 추후 OG HTML / 302 Redirect 에서 토큰 URL 이 Referer 로 새지 않게 한다
             set("Referrer-Policy", "no-referrer")
         }

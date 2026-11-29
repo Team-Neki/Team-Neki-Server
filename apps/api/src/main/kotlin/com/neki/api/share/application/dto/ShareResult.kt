@@ -19,4 +19,7 @@ object ShareResult {
      * expiresAt: 링크 만료 일시 (X-Share-Expires-At)
      */
     data class ViewSharedImage(val content: SharedImageContent, val maxAge: Duration, val expiresAt: LocalDateTime)
+
+    /** HEAD 응답용. ViewSharedImage 에서 content 만 뺀 값 */
+    data class HeadSharedImage(val maxAge: Duration, val expiresAt: LocalDateTime)
 }

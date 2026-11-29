@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RestController
 
 /**
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController
  * author         : darren
  * date           : 2026. 11. 26.
  * description    : 공유 링크 이미지 조회 API (공개)
- * - HEAD 는 Spring MVC 가 GET 매핑으로 자동 처리한다 (같은 상태코드·헤더, body 없음).
+ * - HEAD 는 별도 매핑으로 링크·사진 검증과 공통 헤더만 내려준다. GET 자동 처리에 맡기면 이미지를 끝까지 읽는다.
  * - 추후 OG 랜딩 HTML 을 붙이면 이미지는 /share/{token}/image 로 옮길 수 있다.
  */
 @Tag(name = "SharedImageController", description = "공유 링크 이미지 조회 API")
@@ -46,6 +47,22 @@ class SharedImageController(
         val result: ShareResult.ViewSharedImage = viewSharedImageUseCase.execute(query)
 
         val response: ResponseEntity<ByteArray> = responseConverter.toSharedImageResponse(result)
+
+        return response
+    }
+
+    @Operation(
+        summary = "공유 이미지 상태 확인 (HEAD)",
+        description = """GET 과 같은 상태코드(200/404/410)와 X-Share-Expires-At, Cache-Control 헤더를 body 없이 돌려줍니다.
+            이미지를 읽지 않으므로 Content-Type/Content-Length 는 없습니다. 공유 웹페이지가 이미지를 부르기 전에 호출합니다.""",
+    )
+    @RequestMapping("/{token}", method = [RequestMethod.HEAD])
+    fun headSharedImage(@PathVariable token: String): ResponseEntity<Void> {
+        val query: ShareQuery.HeadSharedImage = requestConverter.toHeadSharedImageQuery(token)
+
+        val result: ShareResult.HeadSharedImage = viewSharedImageUseCase.execute(query)
+
+        val response: ResponseEntity<Void> = responseConverter.toSharedImageHeadResponse(result)
 
         return response
     }

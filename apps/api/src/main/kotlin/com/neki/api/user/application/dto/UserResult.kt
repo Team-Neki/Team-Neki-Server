@@ -19,4 +19,6 @@ object UserResult {
         val marketingTerm: Boolean,
         val pushAgreed: Boolean,
     )
+
+    data class CheckActiveUser(val userId: Long, val active: Boolean)
 }

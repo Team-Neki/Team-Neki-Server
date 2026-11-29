@@ -6,6 +6,7 @@ import com.neki.api.share.config.ShareProperties
 import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.domain.share.client.PhotoClient
+import com.neki.domain.share.client.UserClient
 import com.neki.domain.share.dto.ShareQuery
 import com.neki.domain.share.external.SharedImageDelivery
 import com.neki.domain.share.models.ShareLink
@@ -31,6 +32,7 @@ class ViewSharedImageUseCaseTest {
 
     private lateinit var shareService: ShareService
     private lateinit var photoClient: PhotoClient
+    private lateinit var userClient: UserClient
     private lateinit var delivery: SharedImageDelivery
     private lateinit var useCase: ViewSharedImageUseCase
 
@@ -43,10 +45,12 @@ class ViewSharedImageUseCaseTest {
     fun setUp() {
         shareService = mockk()
         photoClient = mockk()
+        userClient = mockk()
         delivery = mockk()
         useCase = ViewSharedImageUseCase(
             shareService,
             photoClient,
+            userClient,
             delivery,
             ShareProperties(
                 expiration = Duration.ofDays(7),
@@ -58,7 +62,9 @@ class ViewSharedImageUseCaseTest {
 
     private fun givenLink(expiresAt: LocalDateTime): ShareLink {
         val link = ShareLink(token = query.token, userId = 1L, photoId = 2L, expiresAt = expiresAt)
-        every { shareService.getViewableLink(query, any()) } returns link
+        every { shareService.getViewableLink(query.token, any()) } returns link
+        every { userClient.isActiveUser(1L) } returns true
+        every { shareService.requireActiveOwner(true) } returns Unit
         every { photoClient.findSharablePhoto(1L, 2L) } returns photo
         every { shareService.requireViewablePhoto(photo) } returns photo
         return link
@@ -118,7 +124,9 @@ class ViewSharedImageUseCaseTest {
         // Given
         val link =
             ShareLink(token = query.token, userId = 1L, photoId = 2L, expiresAt = LocalDateTime.now().plusDays(1))
-        every { shareService.getViewableLink(query, any()) } returns link
+        every { shareService.getViewableLink(query.token, any()) } returns link
+        every { userClient.isActiveUser(1L) } returns true
+        every { shareService.requireActiveOwner(true) } returns Unit
         every { photoClient.findSharablePhoto(1L, 2L) } returns null
         every { shareService.requireViewablePhoto(null) } throws BusinessException(ResultCode.SHARE_EXPIRED)
 
@@ -127,6 +135,40 @@ class ViewSharedImageUseCaseTest {
 
         // Then
         ex.resultCode shouldBe ResultCode.SHARE_EXPIRED
+        verify(exactly = 0) { delivery.deliver(any(), any()) }
+    }
+
+    @Test
+    @DisplayName("공유한 사용자가 탈퇴했으면 SHARE_EXPIRED 이고 사진을 찾거나 전달하지 않는다")
+    fun `탈퇴한 사용자면 SHARE_EXPIRED`() {
+        // Given
+        val link =
+            ShareLink(token = query.token, userId = 1L, photoId = 2L, expiresAt = LocalDateTime.now().plusDays(1))
+        every { shareService.getViewableLink(query.token, any()) } returns link
+        every { userClient.isActiveUser(1L) } returns false
+        every { shareService.requireActiveOwner(false) } throws BusinessException(ResultCode.SHARE_EXPIRED)
+
+        // When
+        val ex: BusinessException = shouldThrow<BusinessException> { useCase.execute(query) }
+
+        // Then
+        ex.resultCode shouldBe ResultCode.SHARE_EXPIRED
+        verify(exactly = 0) { photoClient.findSharablePhoto(any(), any()) }
+        verify(exactly = 0) { delivery.deliver(any(), any()) }
+    }
+
+    @Test
+    @DisplayName("HEAD 는 같은 검증과 maxAge·만료를 돌려주고 이미지를 전달하지 않는다")
+    fun `HEAD 는 이미지를 읽지 않는다`() {
+        // Given
+        val link: ShareLink = givenLink(LocalDateTime.now().plusDays(3))
+
+        // When
+        val result: ShareResult.HeadSharedImage = useCase.execute(ShareQuery.HeadSharedImage(token = query.token))
+
+        // Then
+        result shouldBe ShareResult.HeadSharedImage(maxAge = cacheMaxAge, expiresAt = link.expiresAt)
+        verify(exactly = 1) { shareService.requireViewablePhoto(photo) }
         verify(exactly = 0) { delivery.deliver(any(), any()) }
     }
 }

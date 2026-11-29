@@ -36,7 +36,7 @@ import java.time.LocalDateTime
  * fileName       : ViewSharedImageE2ETest
  * author         : darren
  * date           : 2026. 11. 26.
- * description    : GET /share/{token} E2E 테스트 (200 헤더, 404/410, HEAD)
+ * description    : GET /share/{token} E2E 테스트 (200 헤더, 404/410, 탈퇴 사용자, HEAD)
  */
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -63,6 +63,11 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
 
     private fun head(token: String): ExtractableResponse<Response> =
         RestAssured.given().`when`().head("/share/$token").then().extract()
+
+    private fun withdraw(user: User) {
+        user.withdraw()
+        userRepository.save(user)
+    }
 
     private fun maxAgeOf(response: ExtractableResponse<Response>): Int =
         Regex("max-age=(\\d+)").find(response.header("Cache-Control"))!!.groupValues[1].toInt()
@@ -228,6 +233,22 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         }
 
         @Test
+        @DisplayName("공유한 사용자가 탈퇴하면 만료 전이라도 410 D-20")
+        fun givenWithdrawnOwner_whenView_thenGone() {
+            // given
+            val (photo, _) = createSharablePhoto(testUser.id!!)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.id!!)
+            withdraw(testUser)
+
+            // when
+            val response: ExtractableResponse<Response> = view(link.token)
+
+            // then
+            response.statusCode() shouldBe HttpStatus.GONE.value()
+            response.path<String>("resultCode") shouldBe ResultCode.SHARE_EXPIRED.code
+        }
+
+        @Test
         @DisplayName("원본 사진을 soft delete 하면 410 D-20")
         fun givenDeletedPhoto_whenView_thenGone() {
             // given
@@ -319,7 +340,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
     inner class HeadTests {
 
         @Test
-        @DisplayName("유효한 토큰 HEAD 는 200, body 없음, GET 과 같은 헤더")
+        @DisplayName("유효한 토큰 HEAD 는 200, body 없음, GET 과 같은 만료·캐시 헤더")
         fun givenValidLink_whenHead_thenSameHeadersAsGet() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
@@ -332,10 +353,40 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // then
             head.statusCode() shouldBe HttpStatus.OK.value()
             head.asByteArray().size shouldBe 0
-            head.contentType() shouldBe get.contentType()
             head.header("X-Share-Expires-At") shouldBe get.header("X-Share-Expires-At")
             head.header("Cache-Control") shouldContain "private"
             head.headerValues("Cache-Control") shouldHaveSize 1
+        }
+
+        @Test
+        @DisplayName("HEAD 는 스토리지에서 이미지를 읽지 않는다 (스토리지가 비어도 200)")
+        fun givenStorageEmpty_whenHead_thenOkWithoutReadingImage() {
+            // given
+            val (photo, _) = createSharablePhoto(testUser.id!!)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.id!!)
+            fakeStorage.clearTestData()
+
+            // when
+            val head: ExtractableResponse<Response> = head(link.token)
+
+            // then
+            head.statusCode() shouldBe HttpStatus.OK.value()
+            head.header("X-Share-Expires-At") shouldBe expectedExpiresAtHeader(link.expiresAt)
+        }
+
+        @Test
+        @DisplayName("공유한 사용자가 탈퇴했으면 HEAD 도 410")
+        fun givenWithdrawnOwner_whenHead_thenGone() {
+            // given
+            val (photo, _) = createSharablePhoto(testUser.id!!)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.id!!)
+            withdraw(testUser)
+
+            // when
+            val head: ExtractableResponse<Response> = head(link.token)
+
+            // then
+            head.statusCode() shouldBe HttpStatus.GONE.value()
         }
 
         @Test

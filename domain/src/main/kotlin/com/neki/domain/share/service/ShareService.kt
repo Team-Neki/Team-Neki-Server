@@ -4,7 +4,6 @@ import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.domain.share.ShareTokenPolicy
 import com.neki.domain.share.dto.ShareCommand
-import com.neki.domain.share.dto.ShareQuery
 import com.neki.domain.share.external.ShareTokenGenerator
 import com.neki.domain.share.models.ShareLink
 import com.neki.domain.share.models.SharePhoto
@@ -25,6 +24,7 @@ import java.time.LocalDateTime
  * | DB 에 없음 (soft-deleted 링크 포함) | SHARE_NOT_FOUND   |
  * | 만료                              | SHARE_EXPIRED     |
  * | 원본 사진 삭제 / media 비 UPLOADED | SHARE_EXPIRED     |
+ * | 공유한 사용자 탈퇴                | SHARE_EXPIRED     |
  *
  * soft-deleted 링크는 @SQLRestriction 때문에 조회되지 않아 404 가 된다. 링크를 soft delete 하는
  * 코드 경로(공유 취소 API)가 아직 없어서 우회 쿼리를 두지 않았다. 취소 API 를 추가할 때 410 이 필요하면
@@ -59,12 +59,12 @@ class ShareService(
         )
 
     /** 404: 형식 오류, 미존재(soft-deleted 포함) / 410: 존재하지만 만료 */
-    fun getViewableLink(query: ShareQuery.ViewSharedImage, now: LocalDateTime): ShareLink {
-        if (!ShareTokenPolicy.isWellFormed(query.token)) {
+    fun getViewableLink(token: String, now: LocalDateTime): ShareLink {
+        if (!ShareTokenPolicy.isWellFormed(token)) {
             throw BusinessException(ResultCode.SHARE_NOT_FOUND)
         }
 
-        val link: ShareLink = shareLinkRepository.getByToken(query.token)
+        val link: ShareLink = shareLinkRepository.getByToken(token)
             ?: throw BusinessException(ResultCode.SHARE_NOT_FOUND)
 
         if (link.isExpired(now)) {
@@ -72,6 +72,13 @@ class ShareService(
         }
 
         return link
+    }
+
+    /** 공유한 사용자가 탈퇴했으면 만료 전이라도 410 */
+    fun requireActiveOwner(ownerActive: Boolean) {
+        if (!ownerActive) {
+            throw BusinessException(ResultCode.SHARE_EXPIRED)
+        }
     }
 
     /** 링크는 유효하지만 원본 사진이 지워졌거나 media 가 UPLOADED 가 아니면 410 */

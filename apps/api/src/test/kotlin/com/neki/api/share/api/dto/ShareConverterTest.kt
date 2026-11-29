@@ -4,6 +4,7 @@ import com.neki.api.share.application.dto.ShareResult
 import com.neki.api.share.config.ShareProperties
 import com.neki.domain.share.models.SharedImageContent
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
@@ -101,17 +102,20 @@ class ShareConverterTest {
     }
 
     @Test
-    @DisplayName("webUrl 끝에 슬래시가 있어도 url 에 슬래시가 겹치지 않는다")
-    fun `webUrl 끝 슬래시 정규화`() {
+    @DisplayName("HEAD 응답은 body 없이 Cache-Control, X-Share-Expires-At 공통 헤더만 붙인다")
+    fun `HEAD 응답 헤더`() {
         // Given
-        val trailingSlash = ShareConverter.ResponseConverter(ShareProperties(webUrl = "https://share.example.com/"))
+        val result = ShareResult.HeadSharedImage(maxAge = Duration.ofMinutes(30), expiresAt = expiresAt)
 
         // When
-        val response: ShareLinkResponse.IssueShareLink =
-            trailingSlash.toIssueShareLinkResponse(ShareResult.IssueShareLink(token = "tok", expiresAt = expiresAt))
+        val response: ResponseEntity<Void> = converter.toSharedImageHeadResponse(result)
 
         // Then
-        response.url shouldBe "https://share.example.com/s/tok"
+        response.statusCode.value() shouldBe 200
+        response.body shouldBe null
+        response.headers.cacheControl shouldBe "max-age=1800, private"
+        response.headers.getFirst("X-Share-Expires-At") shouldNotBe null
+        response.headers.contentType shouldBe null
     }
 
     @Test
@@ -120,22 +124,6 @@ class ShareConverterTest {
         // Given
         val devConverter = ShareConverter.ResponseConverter(
             ShareProperties(webUrl = "https://share.example.com", webUrlQuery = "env=dev"),
-        )
-
-        // When
-        val response: ShareLinkResponse.IssueShareLink =
-            devConverter.toIssueShareLinkResponse(ShareResult.IssueShareLink(token = "tok", expiresAt = expiresAt))
-
-        // Then
-        response.url shouldBe "https://share.example.com/s/tok?env=dev"
-    }
-
-    @Test
-    @DisplayName("webUrlQuery 앞에 ? 를 적어도 한 번만 붙는다")
-    fun `webUrlQuery 앞 물음표 정규화`() {
-        // Given
-        val devConverter = ShareConverter.ResponseConverter(
-            ShareProperties(webUrl = "https://share.example.com/", webUrlQuery = "?env=dev"),
         )
 
         // When

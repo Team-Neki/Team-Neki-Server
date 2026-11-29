@@ -27,6 +27,7 @@ class ShareMediaClientTest {
         val result: SharedImageContent.Binary = client.fetchImage("photo-booth/a.png")
 
         // Then
-        result shouldBe SharedImageContent.Binary(byteArrayOf(1, 2, 3), "image/png")
+        result.bytes shouldBe byteArrayOf(1, 2, 3)
+        result.contentType shouldBe "image/png"
     }
 }

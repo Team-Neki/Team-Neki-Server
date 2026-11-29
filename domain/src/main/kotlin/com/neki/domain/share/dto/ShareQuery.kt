@@ -8,4 +8,7 @@ package com.neki.domain.share.dto
  */
 object ShareQuery {
     data class ViewSharedImage(val token: String)
+
+    /** HEAD: 링크·사진 검증과 헤더만. 이미지는 읽지 않는다 */
+    data class HeadSharedImage(val token: String)
 }

@@ -3,7 +3,6 @@ package com.neki.domain.share.service
 import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.domain.share.dto.ShareCommand
-import com.neki.domain.share.dto.ShareQuery
 import com.neki.domain.share.external.ShareTokenGenerator
 import com.neki.domain.share.models.ShareLink
 import com.neki.domain.share.models.SharePhoto
@@ -44,7 +43,7 @@ class ShareServiceTest :
         test("getViewableLink - 형식이 틀린 토큰은 DB 를 조회하지 않고 SHARE_NOT_FOUND") {
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
-                shareService.getViewableLink(ShareQuery.ViewSharedImage("abc"), now)
+                shareService.getViewableLink("abc", now)
             }
 
             // Then
@@ -58,7 +57,7 @@ class ShareServiceTest :
 
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
-                shareService.getViewableLink(ShareQuery.ViewSharedImage(validToken), now)
+                shareService.getViewableLink(validToken, now)
             }
 
             // Then
@@ -71,7 +70,7 @@ class ShareServiceTest :
 
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
-                shareService.getViewableLink(ShareQuery.ViewSharedImage(validToken), now)
+                shareService.getViewableLink(validToken, now)
             }
 
             // Then
@@ -84,7 +83,7 @@ class ShareServiceTest :
             every { shareLinkRepository.getByToken(validToken) } returns alive
 
             // When
-            val result: ShareLink = shareService.getViewableLink(ShareQuery.ViewSharedImage(validToken), now)
+            val result: ShareLink = shareService.getViewableLink(validToken, now)
 
             // Then
             result shouldBeSameInstanceAs alive
@@ -154,5 +153,15 @@ class ShareServiceTest :
             result.token shouldBe validToken
             result.expiresAt shouldBe now.plusDays(7)
             verify(exactly = 1) { shareLinkRepository.save(alive) }
+        }
+
+        test("requireActiveOwner - 공유한 사용자가 탈퇴했으면 SHARE_EXPIRED") {
+            val ex: BusinessException = shouldThrow<BusinessException> { shareService.requireActiveOwner(false) }
+
+            ex.resultCode shouldBe ResultCode.SHARE_EXPIRED
+        }
+
+        test("requireActiveOwner - 활성 사용자면 통과한다") {
+            shareService.requireActiveOwner(true)
         }
     })
