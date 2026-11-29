@@ -4,6 +4,7 @@ import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.models.MediaRef
 import com.neki.domain.media.models.MediaStorageUploadTicket
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.StoredObject
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
@@ -48,6 +49,19 @@ class FakeMediaStorageAdapter : MediaStorage {
 
     override fun exists(key: String): Boolean = true
 
+    // exists 가 항상 true 인 것과 같은 전제로, 넣어 둔 데이터가 없으면 키 확장자 형식의 작은 이미지가 있다고 본다
+    override fun inspect(key: String): StoredObject? {
+        val data: ByteArray = storage[key] ?: return StoredObject(FAKE_SIZE, fakeHead(key))
+        return StoredObject(data.size.toLong(), data.copyOf(minOf(data.size, StoredObject.HEAD_BYTES)))
+    }
+
+    private fun fakeHead(key: String): ByteArray = when (key.substringAfterLast('.').lowercase()) {
+        "webp" -> "RIFF\u0000\u0000\u0000\u0000WEBP".toByteArray(Charsets.US_ASCII)
+        "png" -> byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        "jpg", "jpeg" -> byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+        else -> ByteArray(0)
+    }
+
     override fun generateUploadTicket(key: String, contentType: String): MediaStorageUploadTicket =
         MediaStorageUploadTicket(
             url = "https://fake-storage.test/upload/$key",
@@ -73,5 +87,9 @@ class FakeMediaStorageAdapter : MediaStorage {
 
     fun onFetch(callback: () -> Unit) {
         onFetchCallback = callback
+    }
+
+    companion object {
+        private const val FAKE_SIZE = 1024L
     }
 }

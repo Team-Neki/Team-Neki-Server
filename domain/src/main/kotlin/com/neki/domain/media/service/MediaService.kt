@@ -11,8 +11,11 @@ import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaStorageUploadTicket
 import com.neki.domain.media.models.MediaUploadTicket
 import com.neki.domain.media.models.MediaUploadTickets
+import com.neki.domain.media.models.StoredObject
 import com.neki.domain.media.models.UploadConfirmStatus
 import com.neki.domain.media.repository.MediaRepository
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
@@ -23,6 +26,7 @@ import org.springframework.stereotype.Component
  */
 @Component
 class MediaService(private val mediaRepository: MediaRepository, private val mediaStorage: MediaStorage) {
+    private val log: Logger = LoggerFactory.getLogger(javaClass)
 
     fun getActiveMedia(query: MediaQuery.GetMediaMetadata): Media {
         val media: Media? = query.ownerId?.let {
@@ -136,7 +140,8 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
     }
 
     /**
-     * 관리자 경로 업로드 확정. 관리자 업로드 표시(adminManaged)·타입·상태가 맞지 않거나 스토리지에 객체가 없으면 UPLOAD_FAILED.
+     * 관리자 경로 업로드 확정. 관리자 업로드 표시(adminManaged)·타입·상태가 맞지 않거나, 스토리지 객체가 없거나
+     * [ADMIN_UPLOAD_MAX_BYTES] 를 넘거나, 실제 바이트 형식이 선언한 Content-Type 과 다르면 UPLOAD_FAILED.
      */
     fun confirmAdminUploads(command: MediaCommand.ConfirmAdminUploads) {
         val medias: List<Media> = mediaRepository.getMediaForUploadConfirmation(command.mediaIds)
@@ -151,7 +156,17 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
         }
 
         medias.filterNot { it.isUploaded() }.forEach { media ->
-            if (!mediaStorage.exists(media.storageKey)) throw BusinessException(ResultCode.UPLOAD_FAILED)
+            val stored: StoredObject? = mediaStorage.inspect(media.storageKey)
+            if (stored == null || stored.size > ADMIN_UPLOAD_MAX_BYTES || !stored.hasSignatureOf(media.contentType)) {
+                log.warn(
+                    "[AdminUploadRejected] mediaId={} storageKey={} contentType={} size={}",
+                    media.id,
+                    media.storageKey,
+                    media.contentType,
+                    stored?.size,
+                )
+                throw BusinessException(ResultCode.UPLOAD_FAILED)
+            }
             media.markAsUploaded()
             mediaRepository.save(media)
         }
@@ -169,5 +184,10 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
         val foundMedias: List<Media> = mediaRepository.getActiveMedias(command.ownerId, command.mediaIds)
         foundMedias.forEach { it.markAsDeleted() }
         return mediaRepository.saveAll(foundMedias)
+    }
+
+    companion object {
+        // 운영 WebP 포즈는 최대 341KB(2026-11-30), 문제를 일으킨 원본 PNG·JPEG 는 1.6~5.7MB 다. 3배 여유를 두고 원본은 걸러지는 값
+        const val ADMIN_UPLOAD_MAX_BYTES: Long = 1024L * 1024
     }
 }

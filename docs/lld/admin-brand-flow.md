@@ -41,10 +41,10 @@ sequenceDiagram
     A->>ADM: PATCH /admin/brand/{brandId} storageKey (다른 ADMIN도 가능)
     ADM->>DB: storageKey 로 Media 조회 (없으면 UPLOAD_FAILED)
     ADM->>DB: 관리자 미디어·LOGO 타입·상태 확인
-    ADM->>S3: INITIATED면 객체 존재 확인 (HEAD)
+    ADM->>S3: INITIATED면 크기·형식 확인 (HEAD + 앞 12바이트)
     ADM->>DB: Media를 UPLOADED로 전환
     ADM->>DB: brand.updateInfo(mediaId)
     ADM-->>A: 200 OK
 ```
 
-이미지 변경은 dirty checking으로 반영됩니다. storageKey 에 해당하는 미디어가 없거나 관리자 업로드 미디어가 아니거나 LOGO 타입이 아니거나 S3 업로드가 끝나지 않았으면 브랜드 변경 전체를 롤백합니다. 등록·수정·삭제 권한은 현재 세션의 ADMIN 여부로 검사하며, 업로더의 `ownerId`와 일치할 필요는 없습니다. 이전 로고의 TB_MEDIA 레코드와 S3 객체는 정리하지 않습니다.
+이미지 변경은 dirty checking으로 반영됩니다. storageKey 에 해당하는 미디어가 없거나 관리자 업로드 미디어가 아니거나 LOGO 타입이 아니거나 S3 업로드가 끝나지 않았거나, 객체가 1MiB(`MediaService.ADMIN_UPLOAD_MAX_BYTES`)를 넘거나, 실제 바이트 형식(매직 넘버)이 선언한 Content-Type 과 다르면 브랜드 변경 전체를 롤백합니다. 등록·수정·삭제 권한은 현재 세션의 ADMIN 여부로 검사하며, 업로더의 `ownerId`와 일치할 필요는 없습니다. 이전 로고의 TB_MEDIA 레코드와 S3 객체는 정리하지 않습니다.

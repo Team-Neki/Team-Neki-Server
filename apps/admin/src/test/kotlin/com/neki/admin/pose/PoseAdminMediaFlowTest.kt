@@ -7,6 +7,8 @@ import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.infra.persist.jpa.JpaMediaRepository
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
+import com.neki.domain.media.models.StoredObject
+import com.neki.domain.media.service.MediaService
 import com.neki.domain.pose.infra.persist.jpa.JpaPoseRepository
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
@@ -535,7 +537,7 @@ class PoseAdminMediaFlowTest {
     fun updateWithMissingStorageObjectRollsBack() {
         val pose: Pose = seedPose()
         val media: Media = seedMedia()
-        doReturn(false).`when`(mediaStorage).exists(anyString())
+        doReturn(null).`when`(mediaStorage).inspect(anyString())
 
         mockMvc.perform(
             adminPatch(
@@ -546,6 +548,38 @@ class PoseAdminMediaFlowTest {
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
         poseRepository.findById(pose.id!!).get().mediaId shouldBe 10L
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
+    @DisplayName("S3 객체가 크기 상한을 넘으면 UPLOAD_FAILED 이고 media 는 INITIATED 로 남는다")
+    fun uploadOverSizeLimitRollsBack() {
+        val media: Media = seedMedia()
+        doReturn(StoredObject(MediaService.ADMIN_UPLOAD_MAX_BYTES + 1, PNG_HEAD))
+            .`when`(mediaStorage).inspect(anyString())
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(uploadsJson(media.storageKey)),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
+        poseRepository.count() shouldBe 0L
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
+    @DisplayName("실제 바이트 형식이 선언한 Content-Type 과 다르면 UPLOAD_FAILED 이고 media 는 INITIATED 로 남는다")
+    fun uploadWithMismatchedFormatRollsBack() {
+        // image/png 로 선언한 media 에 webp 바이트가 올라간 경우
+        val media: Media = seedMedia()
+        doReturn(StoredObject(1024, WEBP_HEAD)).`when`(mediaStorage).inspect(anyString())
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(uploadsJson(media.storageKey)),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
+        poseRepository.count() shouldBe 0L
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
     }
 
@@ -564,5 +598,10 @@ class PoseAdminMediaFlowTest {
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
         poseRepository.findById(pose.id!!).get().mediaId shouldBe 10L
+    }
+
+    companion object {
+        private val PNG_HEAD = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        private val WEBP_HEAD = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBP".toByteArray()
     }
 }

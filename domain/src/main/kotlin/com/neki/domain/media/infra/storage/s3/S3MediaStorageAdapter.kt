@@ -5,6 +5,7 @@ import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.models.MediaRef
 import com.neki.domain.media.models.MediaStorageUploadTicket
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.StoredObject
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import software.amazon.awssdk.core.ResponseBytes
@@ -93,6 +94,28 @@ class S3MediaStorageAdapter(
         } else {
             throw e
         }
+    }
+
+    override fun inspect(key: String): StoredObject? {
+        val size: Long = try {
+            s3Client.headObject {
+                it.bucket(props.bucket)
+                it.key(key)
+            }.contentLength()
+        } catch (_: NoSuchKeyException) {
+            return null
+        } catch (e: S3Exception) {
+            if (e.statusCode() == 404) return null
+            throw e
+        }
+        if (size == 0L) return StoredObject(0, ByteArray(0))
+        // 형식 판별에 필요한 앞부분만 받는다 (객체가 이보다 짧으면 S3 가 있는 만큼만 준다)
+        val head: ByteArray = s3Client.getObjectAsBytes {
+            it.bucket(props.bucket)
+            it.key(key)
+            it.range("bytes=0-${StoredObject.HEAD_BYTES - 1}")
+        }.asByteArray()
+        return StoredObject(size, head)
     }
 
     override fun generateUploadTicket(key: String, contentType: String): MediaStorageUploadTicket {
