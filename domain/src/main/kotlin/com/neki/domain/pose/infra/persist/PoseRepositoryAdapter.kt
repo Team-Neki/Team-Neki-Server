@@ -54,12 +54,9 @@ class PoseRepositoryAdapter(
     override fun listOwnedScrapPoses(userId: Long, offset: Int, limit: Int, sortOrder: SortOrder): List<Pose> =
         queryRepository.findOwnedScrapPoses(userId, offset, limit, sortOrder)
 
-    // 어드민 목록 조회 전용이라 apps:api 에서는 호출 경로가 없다.
-    override fun findAll(query: PoseQuery.GetAllPoses): List<Pose> =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun findAll(query: PoseQuery.GetAllPoses): List<Pose> = queryRepository.findAll(query)
 
-    override fun count(query: PoseQuery.GetAllPoses): Long =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun count(query: PoseQuery.GetAllPoses): Long = queryRepository.count(query)
 
     override fun existsPose(poseId: Long): Boolean = jpaRepository.existsById(poseId)
 

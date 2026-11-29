@@ -2,12 +2,12 @@ package com.neki.admin.pose
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.neki.admin.auth.AdminTestSession
-import com.neki.admin.pose.infra.persist.jpa.JpaPoseRepository
 import com.neki.core.code.ResultCode
 import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.infra.persist.jpa.JpaMediaRepository
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
+import com.neki.domain.pose.infra.persist.jpa.JpaPoseRepository
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.models.PoseRelation
