@@ -114,7 +114,7 @@ class PoseAdminMediaFlowTest {
         val response = mockMvc.perform(
             post("/admin/media/upload").cookie(uploaderCookie)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""),
+                .content("""{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}"""),
         ).andExpect(status().isOk).andReturn().response
         val mediaId = objectMapper.readTree(response.contentAsString)["data"]["items"][0]["mediaId"].asLong()
         return mediaRepository.findById(mediaId).orElseThrow()

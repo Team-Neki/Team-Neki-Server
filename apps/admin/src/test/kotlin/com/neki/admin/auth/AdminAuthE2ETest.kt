@@ -83,7 +83,7 @@ class AdminAuthE2ETest {
     fun givenAdminSession_whenIssuingMediaTicket_thenUploaderOwnsSharedMedia() {
         val uploader = createUser(RoleType.ADMIN.role)
         val login = login(uploader)
-        val request = """{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""
+        val request = """{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}"""
 
         mvc.perform(post("/admin/media/upload").contentType("application/json").content(request))
             .andExpect(status().isUnauthorized)
@@ -104,7 +104,7 @@ class AdminAuthE2ETest {
     @DisplayName("관리자가 아니거나 관리 범위 밖의 미디어 타입이면 업로드 티켓을 발급하지 않는다")
     fun givenNonAdminOrUnsupportedType_whenIssuingMediaTicket_thenNoMediaIsCreated() {
         val pending = login(createUser())
-        val request = """{"items":[{"mediaType":"PHOTO_BOOTH","contentType":"image/png"}]}"""
+        val request = """{"items":[{"mediaType":"PHOTO_BOOTH","contentType":"image/webp"}]}"""
         mvc.perform(
             post("/admin/media/upload").cookie(pending.cookie).contentType("application/json").content(request),
         ).andExpect(status().isForbidden)
@@ -113,6 +113,21 @@ class AdminAuthE2ETest {
         mvc.perform(
             post("/admin/media/upload").cookie(admin.cookie).contentType("application/json").content(request),
         ).andExpect(status().isBadRequest)
+        assertThat(media.count()).isZero()
+    }
+
+    @Test
+    @DisplayName("어드민 업로드 티켓은 image/webp 만 발급한다")
+    fun givenNonWebpContentType_whenIssuingMediaTicket_thenBadRequest() {
+        val admin = login(createUser(RoleType.ADMIN.role))
+
+        listOf("image/png", "image/jpeg").forEach { type ->
+            mvc.perform(
+                post("/admin/media/upload").cookie(admin.cookie).contentType("application/json")
+                    .content("""{"items":[{"mediaType":"POSE","contentType":"$type"}]}"""),
+            ).andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value("D-01"))
+        }
         assertThat(media.count()).isZero()
     }
 
