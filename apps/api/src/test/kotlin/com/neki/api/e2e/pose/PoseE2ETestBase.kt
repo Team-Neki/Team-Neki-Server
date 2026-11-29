@@ -13,6 +13,7 @@ import com.neki.domain.pose.models.PoseRelation
 import com.neki.domain.pose.models.ScrapPose
 import org.junit.jupiter.api.AfterEach
 import org.springframework.beans.factory.annotation.Autowired
+import java.util.UUID
 
 /**
  * fileName       : PoseE2ETestBase
@@ -46,7 +47,7 @@ abstract class PoseE2ETestBase : E2ETestBase() {
         contentType: String = "image/jpeg",
     ): Media = mediaRepository.save(
         Media(
-            storageKey = "test-storage-key-${System.currentTimeMillis()}",
+            storageKey = "test-storage-key-${UUID.randomUUID()}",
             ownerId = ownerId,
             mediaType = mediaType,
             status = status,
