@@ -15,6 +15,7 @@ import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.Cookie
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -278,6 +279,23 @@ class PoseAdminMediaFlowTest {
             .andExpect(jsonPath("$.data.totalPages").value(2))
             .andExpect(jsonPath("$.data.poses.length()").value(1))
             .andExpect(jsonPath("$.data.poses[0].id").value(latest.id!!))
+    }
+
+    @Test
+    @DisplayName("목록은 업로드가 확인된 이미지의 apps/api /file/image URL 을 내려주고, 확인되지 않은 이미지는 null 이다")
+    fun getPosesReturnsImageUrlOnlyForUploadedMedia() {
+        val uploaded: Media = seedMedia().also { it.markAsUploaded() }.let { mediaRepository.save(it) }
+        val pending: Media = seedMedia()
+        val withImage: Pose = seedPose(mediaId = uploaded.id!!)
+        val withoutImage: Pose = seedPose(mediaId = pending.id!!)
+
+        // 최신순이라 나중에 만든 withoutImage 가 먼저 온다
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.poses[0].id").value(withoutImage.id!!))
+            .andExpect(jsonPath("$.data.poses[0].imageUrl").value(nullValue()))
+            .andExpect(jsonPath("$.data.poses[1].id").value(withImage.id!!))
+            .andExpect(jsonPath("$.data.poses[1].imageUrl").value("http://api.test/file/image/${uploaded.storageKey}"))
     }
 
     @Test

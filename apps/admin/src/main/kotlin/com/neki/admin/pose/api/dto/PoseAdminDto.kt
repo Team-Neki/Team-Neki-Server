@@ -76,6 +76,8 @@ object PoseAdminDto {
                 val headCount: HeadCount,
                 val memo: String?,
                 val updatedAt: LocalDateTime,
+                // apps/api 의 /file/image/** URL. 업로드가 확인되지 않은 미디어면 null
+                val imageUrl: String?,
             )
         }
     }

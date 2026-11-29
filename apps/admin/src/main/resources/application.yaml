@@ -22,6 +22,11 @@ spring:
       table-name: ADMIN_SESSION
       initialize-schema: never
 
+# 어드민 이미지 URL 의 host. admin 은 이미지를 서빙하지 않고 apps/api 의 공개 경로 /file/image/** 를 쓴다
+app:
+  server:
+    url: http://localhost:8080
+
 # springdoc 2.6.0 의 generic response 처리는 Spring 6.2 에서 NoSuchMethodError 를 낸다 (api 와 같은 우회)
 springdoc:
   override-with-generic-response: false
@@ -52,7 +57,18 @@ server:
 spring:
   config:
     activate:
+      on-profile: staging
+app:
+  server:
+    url: https://dev-yapp.suitestudy.com:4641
+---
+spring:
+  config:
+    activate:
       on-profile: prod
+app:
+  server:
+    url: https://yapp.suitestudy.com:4641
 # 운영 환경에서는 API 스펙을 외부에 노출하지 않는다 (봇/스캐너 탐색 차단)
 springdoc:
   api-docs:
