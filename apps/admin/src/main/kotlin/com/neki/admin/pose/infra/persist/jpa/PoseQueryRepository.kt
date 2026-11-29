@@ -33,7 +33,20 @@ class PoseQueryRepository(private val queryFactory: JPAQueryFactory) {
         .where(*conditions(query))
         .fetchOne() ?: 0L
 
+    fun findExistingSourceKeys(sourceKeys: Collection<String>): Set<String> {
+        if (sourceKeys.isEmpty()) return emptySet()
+
+        return queryFactory
+            .select(pose.sourceKey)
+            .from(pose)
+            .where(pose.sourceKey.`in`(sourceKeys))
+            .fetch()
+            .filterNotNull()
+            .toSet()
+    }
+
     private fun conditions(query: PoseQuery.GetAllPoses): Array<Predicate?> = arrayOf(
         query.headCount?.let { pose.headCount.eq(it) },
+        query.relation?.let { pose.relation.eq(it) },
     )
 }

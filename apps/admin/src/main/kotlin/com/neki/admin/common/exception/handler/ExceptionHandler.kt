@@ -55,7 +55,8 @@ class ExceptionHandler {
 
         return ResponseEntity(
             ExceptionMsg(resultCode = ex.resultCode.code, message = ex.resultCode.message),
-            HttpStatus.BAD_REQUEST,
+            // 같은 코드는 apps/api 와 같은 상태로 내려준다
+            if (ex.resultCode == ResultCode.CONFLICT_POSE_SOURCE_KEY) HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST,
         )
     }
 

@@ -1,6 +1,7 @@
 package com.neki.admin.pose.application.dto
 
 import com.neki.domain.pose.models.HeadCount
+import com.neki.domain.pose.models.PoseRelation
 import java.time.LocalDateTime
 
 object PoseAdminResult {
@@ -15,7 +16,9 @@ object PoseAdminResult {
             val mediaId: Long,
             val headCount: HeadCount,
             val memo: String?,
-            val updatedAt: LocalDateTime,
+            val relation: PoseRelation?,
+            val sourceKey: String?,
+            val createdAt: LocalDateTime,
             val storageKey: String?,
         )
     }

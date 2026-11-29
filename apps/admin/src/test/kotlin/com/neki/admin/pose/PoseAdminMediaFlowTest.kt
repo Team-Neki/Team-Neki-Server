@@ -10,6 +10,7 @@ import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
+import com.neki.domain.pose.models.PoseRelation
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -296,6 +297,82 @@ class PoseAdminMediaFlowTest {
             .andExpect(jsonPath("$.data.poses[0].storageKey").value(nullValue()))
             .andExpect(jsonPath("$.data.poses[1].id").value(withImage.id!!))
             .andExpect(jsonPath("$.data.poses[1].storageKey").value(uploaded.storageKey))
+    }
+
+    @Test
+    @DisplayName("등록 시 relation·sourceKey 를 저장하고, 목록은 relation 으로 거르며 relation·sourceKey·createdAt 을 함께 내려준다")
+    fun uploadPosesStoresRelationAndSourceKey() {
+        seedPose(mediaId = 900L, headCount = HeadCount.TWO)
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"TWO","relation":"FRIEND","sourceKey":"friend_001"}]}""",
+            ),
+        ).andExpect(status().isCreated)
+
+        val saved: Pose = poseRepository.findAll().single { it.mediaId == media.id }
+        saved.relation shouldBe PoseRelation.FRIEND
+        saved.sourceKey shouldBe "friend_001"
+
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("relation", "FRIEND"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.totalCount").value(1))
+            .andExpect(jsonPath("$.data.poses[0].id").value(saved.id!!))
+            .andExpect(jsonPath("$.data.poses[0].relation").value("FRIEND"))
+            .andExpect(jsonPath("$.data.poses[0].sourceKey").value("friend_001"))
+            .andExpect(jsonPath("$.data.poses[0].createdAt").exists())
+    }
+
+    @Test
+    @DisplayName("2인이 아닌 포즈에 relation 을 붙이면 요청 전체가 400 이다")
+    fun uploadPosesRejectsRelationOnNonTwoHeadCount() {
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","relation":"COUPLE"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        poseRepository.count() shouldBe 0L
+    }
+
+    @Test
+    @DisplayName("sourceKey 형식이 틀리거나 요청 안에서 겹치면 400 이다")
+    fun uploadPosesRejectsInvalidOrDuplicatedSourceKey() {
+        val first: Media = seedMedia()
+        val second: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"bad key!"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"same"},
+                    {"mediaId":${second.id},"headCount":"ONE","sourceKey":"same"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        poseRepository.count() shouldBe 0L
+    }
+
+    @Test
+    @DisplayName("이미 등록된 sourceKey 가 있으면 409 D-18 이고 포즈를 만들지 않으며 media 도 확인하지 않는다")
+    fun uploadPosesRejectsRegisteredSourceKey() {
+        poseRepository.save(Pose(userId = null, mediaId = 901L, headCount = HeadCount.ONE, sourceKey = "dup_key"))
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"dup_key"}]}""",
+            ),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
+        poseRepository.count() shouldBe 1L
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
     }
 
     @Test

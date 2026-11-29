@@ -38,12 +38,14 @@ class PoseAdminFacade(
             totalPages = page.totalPages,
             poses = page.items.map {
                 PoseAdminResult.GetPoses.PoseInfo(
-                    it.id!!,
-                    it.mediaId,
-                    it.headCount,
-                    it.memo,
-                    it.updatedAt!!,
-                    keys[it.mediaId],
+                    id = it.id!!,
+                    mediaId = it.mediaId,
+                    headCount = it.headCount,
+                    memo = it.memo,
+                    relation = it.relation,
+                    sourceKey = it.sourceKey,
+                    createdAt = it.createdAt!!,
+                    storageKey = keys[it.mediaId],
                 )
             },
         )
@@ -53,6 +55,8 @@ class PoseAdminFacade(
     fun uploadPoses(command: PoseCommand.UploadPoses) {
         val poses: List<Pose> = poseService.createPoses(command)
         poseService.validateMediaNotInUse(command.uploads.map { it.mediaId })
+        // 한 트랜잭션이라 충돌로 끝나면 media 확인도 함께 롤백된다
+        poseService.validateSourceKeysNotRegistered(command)
         poseService.saveAll(poses)
         mediaVerifier.verifyAndConfirm(command.uploads.map { it.mediaId }, MediaType.POSE)
     }
