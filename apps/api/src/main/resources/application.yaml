@@ -68,6 +68,7 @@ spring:
   config:
     activate:
       on-profile: local
+# app.server.url 은 apps/admin application.yaml 의 같은 키와 같이 고친다 (어드민 이미지 URL 의 host)
 app:
   server:
     url: http://localhost:8080
@@ -81,6 +82,7 @@ spring:
   config:
     activate:
       on-profile: staging
+# app.server.url 은 apps/admin application.yaml 의 같은 키와 같이 고친다 (어드민 이미지 URL 의 host)
 app:
   server:
     url: https://dev-yapp.suitestudy.com:4641
@@ -100,6 +102,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+# app.server.url 은 apps/admin application.yaml 의 같은 키와 같이 고친다 (어드민 이미지 URL 의 host)
 app:
   server:
     url: https://yapp.suitestudy.com:4641
