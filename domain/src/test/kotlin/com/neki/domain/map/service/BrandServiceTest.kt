@@ -23,13 +23,12 @@ class BrandServiceTest :
 
         fun command(
             name: String? = null,
-            code: String? = null,
             mediaId: Long? = null,
             supportAndroidQr: Boolean? = null,
             supportIosQr: Boolean? = null,
             exposeToMap: Boolean? = null,
         ): BrandCommand.UpdateBrand =
-            BrandCommand.UpdateBrand(1L, name, code, mediaId, supportAndroidQr, supportIosQr, exposeToMap)
+            BrandCommand.UpdateBrand(1L, name, mediaId, supportAndroidQr, supportIosQr, exposeToMap)
 
         test("updateBrand - 변경할 필드가 하나도 없으면 INVALID_PARAMETER") {
             // When

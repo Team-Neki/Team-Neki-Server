@@ -71,6 +71,8 @@ class PoseService(private val poseRepository: PoseRepository) {
         }
     }
 
+    fun getPose(poseId: Long): Pose = poseRepository.findById(poseId) ?: throw BusinessException(ResultCode.NOT_FOUND)
+
     fun updatePoseMedia(command: PoseCommand.UpdatePoseMedia): Pose {
         val pose: Pose = poseRepository.findById(command.poseId) ?: throw BusinessException(ResultCode.NOT_FOUND)
         if (pose.mediaId != command.mediaId) validateMediaNotInUse(listOf(command.mediaId))

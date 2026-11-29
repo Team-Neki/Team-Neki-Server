@@ -23,7 +23,7 @@ class BrandTest :
             val brand = brand()
 
             // When
-            brand.updateInfo(null, null, 2L, null, null, null)
+            brand.updateInfo(null, 2L, null, null, null)
 
             // Then
             brand.mediaId shouldBe 2L
@@ -34,7 +34,7 @@ class BrandTest :
             val brand = brand()
 
             // When
-            brand.updateInfo("포토이즘", null, null, null, null, null)
+            brand.updateInfo("포토이즘", null, null, null, null)
 
             // Then
             brand.mediaId shouldBe 1L

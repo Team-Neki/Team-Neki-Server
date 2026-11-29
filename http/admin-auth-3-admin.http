@@ -18,16 +18,17 @@ POST {{adminHost}}/admin/media/upload
 Cookie: ADMINSESSION={{adminSession}}
 Content-Type: application/json
 
-{"items":[{"mediaType":"POSE","contentType":"image/png"}]}
+{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}
 
 > {%
     client.test("O-D-9 CSRF 없이 업로드 티켓 발급", () => {
         client.assert(response.status === 200, "status=" + response.status + " resultCode=" + response.body.resultCode);
         const item = response.body.data.items[0];
-        client.assert(item.mediaId > 0, "mediaId 없음");
+        client.assert(item.mediaId === undefined, "응답에 mediaId 가 있음");
+        client.assert(item.storageKey && item.storageKey.startsWith("pose/"), "storageKey=" + item.storageKey);
         client.assert(item.uploadTicket.includes("/pose/"), "uploadTicket=" + item.uploadTicket);
     });
-    client.log("DB 대조용 mediaId = " + response.body.data.items[0].mediaId);
+    client.log("DB 대조용 storageKey = " + response.body.data.items[0].storageKey);
 %}
 
 ### O-D-10 GET 으로는 로그아웃되지 않는다 (요청 후 세션이 그대로 쓰인다)

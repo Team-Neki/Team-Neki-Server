@@ -1,4 +1,4 @@
-package com.neki.admin.map.infra.persist
+package com.neki.domain.map.infra.persist
 
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandReferenceRepository

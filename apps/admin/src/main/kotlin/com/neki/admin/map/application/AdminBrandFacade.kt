@@ -1,7 +1,7 @@
 package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
-import com.neki.admin.media.application.AdminMediaVerifier
+import com.neki.admin.map.application.dto.AdminBrandCommand
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -10,6 +10,7 @@ import com.neki.domain.map.dto.BrandQuery
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandReferenceRepository
 import com.neki.domain.map.service.BrandService
+import com.neki.domain.media.dto.MediaCommand
 import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.models.MediaType
 import com.neki.domain.media.service.MediaService
@@ -17,16 +18,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * fileName       : BrandAdminFacade
+ * fileName       : AdminBrandFacade
  * author         : koo
  * date           : 2026. 8. 8. 오후 5:56
  * description    :
  */
 @Service
 @Transactional(readOnly = true)
-class BrandAdminFacade(
+class AdminBrandFacade(
     private val brandService: BrandService,
-    private val mediaVerifier: AdminMediaVerifier,
     private val brandReferenceRepository: BrandReferenceRepository,
     private val mediaService: MediaService,
 ) {
@@ -48,12 +48,22 @@ class BrandAdminFacade(
     }
 
     @Transactional
-    fun updateBrand(command: BrandCommand.UpdateBrand) {
+    fun updateBrand(command: AdminBrandCommand.UpdateBrand) {
         // 기존 로고는 관리자 업로드 표시(admin_managed)가 없으므로, 로고를 바꿀 때만 새 미디어를 검증한다
         val previousMediaId: Long? = brandService.getBrand(command.brandId).mediaId
-        brandService.updateBrand(command)
-        command.mediaId?.takeIf { it != previousMediaId }?.let {
-            mediaVerifier.verifyAndConfirm(listOf(it), MediaType.LOGO)
+        val mediaId: Long? = command.storageKey?.let { mediaIdOf(it) }
+        brandService.updateBrand(
+            BrandCommand.UpdateBrand(
+                command.brandId,
+                command.name,
+                mediaId,
+                command.supportAndroidQr,
+                command.supportIosQr,
+                command.exposeToMap,
+            ),
+        )
+        mediaId?.takeIf { it != previousMediaId }?.let {
+            mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(it), MediaType.LOGO))
         }
     }
 
@@ -67,8 +77,21 @@ class BrandAdminFacade(
     }
 
     @Transactional
-    fun addBrand(command: BrandCommand.AddBrand) {
-        brandService.addBrand(command)
-        mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.LOGO)
+    fun addBrand(command: AdminBrandCommand.AddBrand) {
+        val mediaId: Long = mediaIdOf(command.storageKey)
+        brandService.addBrand(
+            BrandCommand.AddBrand(
+                command.name,
+                command.code,
+                mediaId,
+                command.supportAndroidQr,
+                command.supportIosQr,
+                command.exposeToMap,
+            ),
+        )
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(mediaId), MediaType.LOGO))
     }
+
+    private fun mediaIdOf(storageKey: String): Long =
+        mediaService.getMediaIds(MediaQuery.GetMediaIds(listOf(storageKey))).getValue(storageKey)
 }

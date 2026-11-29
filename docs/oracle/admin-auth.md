@@ -50,7 +50,7 @@ admin 은 외부 Ingress 가 없으므로 노드의 port-forward 를 SSH 터널�
      'kubectl -n staging port-forward svc/neki-admin-api-service 8081:8081'
    ```
 4. DB 접속 : 노드에서 `sudo -u postgres psql -d dev_yapp` 로 들어갑니다. 아래 SQL 은 모두 이 세션에서 실행합니다.
-5. 실행 : `ijhttp --env-file http/http-client.env.json --private-env-file http/http-client.private.env.json --env staging http/admin-auth-<단계>.http`. 출력의 `client.log` 값(userId, email, mediaId)을 다음 SQL 에 씁니다.
+5. 실행 : `ijhttp --env-file http/http-client.env.json --private-env-file http/http-client.private.env.json --env staging http/admin-auth-<단계>.http`. 출력의 `client.log` 값(userId, email, storageKey)을 다음 SQL 에 씁니다.
 
 ### 배포 확인
 
@@ -81,11 +81,11 @@ admin 은 외부 Ingress 가 없으므로 노드의 port-forward 를 SSH 터널�
 | id | 종류 | 판정 | 명령/절차 |
 |---|---|---|---|
 | O-D-8 | manual | 재로그인 없이 같은 세션에서 `admin=true` | O-D-8 통과 |
-| O-D-9 | manual | CSRF 헤더 없이 업로드 티켓 발급 | O-D-9 통과. 출력의 mediaId 기록 |
+| O-D-9 | manual | CSRF 헤더 없이 업로드 티켓 발급 | O-D-9 통과. 출력의 storageKey 기록 |
 | O-D-10 | manual | GET 로그아웃은 200 이 아님 | O-D-10 통과 |
 | O-D-11 | manual | GET 로그아웃 시도 후에도 세션 유지 | O-D-11 통과 |
 | O-D-12 | manual | 이전 `/admin/auth/me` 는 ADMIN 세션으로도 403 | O-D-12 통과 |
-| O-D-13 | manual | 업로드 미디어는 업로더 소유·공동 관리 표시. 이후 ADMIN 회수 | `\set mid <mediaId>` 뒤 `SELECT owner_id, admin_managed, media_type, status FROM tb_media WHERE id = :mid;` = O-D-5 userId, `t`, `POSE`, `INITIATED`. 확인 후 `UPDATE tb_users SET role = 'ROLE_USER', updated_at = CURRENT_TIMESTAMP WHERE id = :uid AND provider_type = 'ADMIN_SSO' RETURNING id, role;` (`UPDATE 1`) |
+| O-D-13 | manual | 업로드 미디어는 업로더 소유·공동 관리 표시. 이후 ADMIN 회수 | `\set sk '<storageKey>'` 뒤 `SELECT owner_id, admin_managed, media_type, status FROM tb_media WHERE storage_key = :'sk';` = O-D-5 userId, `t`, `POSE`, `INITIATED`. 확인 후 `UPDATE tb_users SET role = 'ROLE_USER', updated_at = CURRENT_TIMESTAMP WHERE id = :uid AND provider_type = 'ADMIN_SSO' RETURNING id, role;` (`UPDATE 1`) |
 
 ### 4단계 : ADMIN 회수와 로그아웃 (`http/admin-auth-4-revoked.http`)
 

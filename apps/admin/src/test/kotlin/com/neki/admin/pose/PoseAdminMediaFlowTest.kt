@@ -2,12 +2,12 @@ package com.neki.admin.pose
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.neki.admin.auth.AdminTestSession
-import com.neki.admin.pose.infra.persist.jpa.JpaPoseRepository
 import com.neki.core.code.ResultCode
 import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.infra.persist.jpa.JpaMediaRepository
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
+import com.neki.domain.pose.infra.persist.jpa.JpaPoseRepository
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.models.PoseRelation
@@ -45,7 +45,7 @@ import com.neki.domain.media.models.MediaType as DomainMediaType
 
 /**
  * fileName       : PoseAdminMediaFlowTest
- * description    : 포즈 이미지(mediaId) 등록·교체 flow와 예외 처리 통합 테스트
+ * description    : 포즈 이미지(storageKey) 등록·교체 flow와 예외 처리 통합 테스트
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -114,20 +114,22 @@ class PoseAdminMediaFlowTest {
         val response = mockMvc.perform(
             post("/admin/media/upload").cookie(uploaderCookie)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""),
+                .content("""{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}"""),
         ).andExpect(status().isOk).andReturn().response
-        val mediaId = objectMapper.readTree(response.contentAsString)["data"]["items"][0]["mediaId"].asLong()
-        return mediaRepository.findById(mediaId).orElseThrow()
+        val storageKey = objectMapper.readTree(response.contentAsString)["data"]["items"][0]["storageKey"].asText()
+        return mediaRepository.findAllByStorageKeyIn(listOf(storageKey)).single()
     }
 
     private fun seedPose(mediaId: Long = 10L, headCount: HeadCount = HeadCount.ONE): Pose =
         poseRepository.save(Pose(userId = null, mediaId = mediaId, headCount = headCount))
 
-    private fun uploadsJson(vararg mediaIds: Long): String =
-        mediaIds.joinToString(prefix = """{"uploads":[""", postfix = "]}") { """{"mediaId":$it,"headCount":"ONE"}""" }
+    private fun uploadsJson(vararg storageKeys: String): String = storageKeys.joinToString(
+        prefix = """{"uploads":[""",
+        postfix = "]}",
+    ) { """{"storageKey":"$it","headCount":"ONE"}""" }
 
     @Test
-    @DisplayName("일괄 등록 시 mediaId가 함께 저장된다")
+    @DisplayName("일괄 등록 시 storageKey 의 미디어가 함께 저장된다")
     fun uploadPosesStoresMediaIds() {
         val first: Media = issueMediaAsUploader()
         val second: Media = seedMedia()
@@ -136,8 +138,8 @@ class PoseAdminMediaFlowTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
-                        {"mediaId":${first.id},"headCount":"ONE","memo":null},
-                        {"mediaId":${second.id},"headCount":"TWO","memo":"둘이서"}
+                        {"storageKey":"${first.storageKey}","headCount":"ONE","memo":null},
+                        {"storageKey":"${second.storageKey}","headCount":"TWO","memo":"둘이서"}
                     ]}""",
                 ),
         ).andExpect(status().isCreated)
@@ -151,15 +153,16 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("중복 mediaId가 섞이면 400이고 아무것도 저장되지 않는다")
-    fun duplicateMediaIdsStoreNothing() {
+    @DisplayName("중복 storageKey 가 섞이면 400이고 아무것도 저장되지 않는다")
+    fun duplicateStorageKeysStoreNothing() {
+        val media: Media = seedMedia()
         mockMvc.perform(
             adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
-                        {"mediaId":10,"headCount":"ONE","memo":null},
-                        {"mediaId":10,"headCount":"TWO","memo":null}
+                        {"storageKey":"${media.storageKey}","headCount":"ONE","memo":null},
+                        {"storageKey":"${media.storageKey}","headCount":"TWO","memo":null}
                     ]}""",
                 ),
         )
@@ -170,14 +173,16 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
-    fun missingMediaIdInUploadReturnsInvalidParameter() {
-        mockMvc.perform(
-            adminPost("/admin/pose")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"uploads":[{"mediaId":null,"headCount":"ONE","memo":null}]}"""),
-        )
-            .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+    fun missingStorageKeyInUploadReturnsInvalidParameter() {
+        listOf("null", "\"\"", "\" \"").forEach { storageKey ->
+            mockMvc.perform(
+                adminPost("/admin/pose")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"uploads":[{"storageKey":$storageKey,"headCount":"ONE","memo":null}]}"""),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        }
 
         poseRepository.count() shouldBe 0L
     }
@@ -191,7 +196,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON)
-                .content("""{"uploads":[{"mediaId":1,"headCount":"ONE","memo":"${"a".repeat(256)}"}]}"""),
+                .content("""{"uploads":[{"storageKey":"pose/a.png","headCount":"ONE","memo":"${"a".repeat(256)}"}]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
 
@@ -199,7 +204,7 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("이미지 교체 시 mediaId가 갱신된다")
+    @DisplayName("이미지 교체 시 storageKey 의 미디어로 갱신된다")
     fun updatePoseMediaReplacesImage() {
         val pose: Pose = seedPose()
         val media: Media = seedMedia()
@@ -207,7 +212,7 @@ class PoseAdminMediaFlowTest {
         mockMvc.perform(
             adminPatch("/admin/pose/{poseId}", pose.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"mediaId":${media.id}}"""),
+                .content("""{"storageKey":"${media.storageKey}"}"""),
         ).andExpect(status().isOk)
 
         poseRepository.findById(pose.id!!).get().mediaId shouldBe media.id
@@ -219,7 +224,7 @@ class PoseAdminMediaFlowTest {
         mockMvc.perform(
             adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"uploads":[{"mediaId":99999,"headCount":"ONE","memo":null}]}"""),
+                .content("""{"uploads":[{"storageKey":"pose/missing.png","headCount":"ONE","memo":null}]}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
@@ -243,7 +248,7 @@ class PoseAdminMediaFlowTest {
         mockMvc.perform(
             adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"uploads":[{"mediaId":${ordinary.id},"headCount":"ONE"}]}"""),
+                .content("""{"uploads":[{"storageKey":"${ordinary.storageKey}","headCount":"ONE"}]}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
@@ -252,8 +257,8 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("mediaId 없이 교체를 요청하면 400이고 기존 이미지가 유지된다")
-    fun updateWithoutMediaIdReturns400() {
+    @DisplayName("storageKey 없이 교체를 요청하면 400이고 기존 이미지가 유지된다")
+    fun updateWithoutStorageKeyReturns400() {
         val pose: Pose = seedPose()
 
         mockMvc.perform(
@@ -270,13 +275,17 @@ class PoseAdminMediaFlowTest {
     @Test
     @DisplayName("존재하지 않는 포즈를 교체하면 400 NOT_FOUND")
     fun updateMissingPoseReturnsNotFound() {
-        mockMvc.perform(
-            adminPatch("/admin/pose/{poseId}", 99999L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"mediaId":20}"""),
-        )
-            .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+        val media: Media = seedMedia()
+        // 없는 storageKey 가 함께 와도 포즈가 없다는 결과가 먼저다
+        listOf(media.storageKey, "pose/missing.png").forEach { storageKey ->
+            mockMvc.perform(
+                adminPatch("/admin/pose/{poseId}", 99999L)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"storageKey":"$storageKey"}"""),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+        }
     }
 
     @Test
@@ -310,6 +319,7 @@ class PoseAdminMediaFlowTest {
             .andExpect(jsonPath("$.data.poses[0].storageKey").value(nullValue()))
             .andExpect(jsonPath("$.data.poses[1].id").value(withImage.id!!))
             .andExpect(jsonPath("$.data.poses[1].storageKey").value(uploaded.storageKey))
+            .andExpect(jsonPath("$.data.poses[0].mediaId").doesNotExist())
     }
 
     @Test
@@ -320,7 +330,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${media.id},"headCount":"TWO","relation":"FRIEND","sourceKey":"friend_001"}]}""",
+                """{"uploads":[{"storageKey":"${media.storageKey}","headCount":"TWO","relation":"FRIEND","sourceKey":"friend_001"}]}""",
             ),
         ).andExpect(status().isCreated)
 
@@ -344,7 +354,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","relation":"COUPLE"}]}""",
+                """{"uploads":[{"storageKey":"${media.storageKey}","headCount":"ONE","relation":"COUPLE"}]}""",
             ),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -359,13 +369,13 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"bad key!"}]}""",
+                """{"uploads":[{"storageKey":"${first.storageKey}","headCount":"ONE","sourceKey":"bad key!"}]}""",
             ),
         ).andExpect(status().isBadRequest)
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"same"},
-                    {"mediaId":${second.id},"headCount":"ONE","sourceKey":"same"}]}""",
+                """{"uploads":[{"storageKey":"${first.storageKey}","headCount":"ONE","sourceKey":"same"},
+                    {"storageKey":"${second.storageKey}","headCount":"ONE","sourceKey":"same"}]}""",
             ),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -380,7 +390,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"dup_key"}]}""",
+                """{"uploads":[{"storageKey":"${media.storageKey}","headCount":"ONE","sourceKey":"dup_key"}]}""",
             ),
         ).andExpect(status().isConflict)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
@@ -396,7 +406,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"race_key"}]}""",
+                """{"uploads":[{"storageKey":"${media.storageKey}","headCount":"ONE","sourceKey":"race_key"}]}""",
             ),
         ).andExpect(status().isConflict)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
@@ -434,7 +444,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"reuse_key"}]}""",
+                """{"uploads":[{"storageKey":"${media.storageKey}","headCount":"ONE","sourceKey":"reuse_key"}]}""",
             ),
         ).andExpect(status().isCreated)
     }
@@ -464,7 +474,9 @@ class PoseAdminMediaFlowTest {
         val userCookie: Cookie = AdminTestSession.login(sessions, AdminTestSession.createUser(userRepository)).cookie
         mockMvc.perform(get("/admin/pose").cookie(userCookie)).andExpect(status().isForbidden)
         mockMvc.perform(
-            post("/admin/pose").cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(1L)),
+            post(
+                "/admin/pose",
+            ).cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson("pose/a.png")),
         ).andExpect(status().isForbidden)
         poseRepository.count() shouldBe 0L
     }
@@ -474,11 +486,7 @@ class PoseAdminMediaFlowTest {
     fun uploadOverMaxBatchReturns400() {
         mockMvc.perform(
             adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
-                uploadsJson(
-                    *LongArray(11) {
-                        it + 1L
-                    },
-                ),
+                uploadsJson(*Array(11) { "pose/$it.png" }),
             ),
         )
             .andExpect(status().isBadRequest)
@@ -496,7 +504,7 @@ class PoseAdminMediaFlowTest {
         mockMvc.perform(
             adminPost(
                 "/admin/pose",
-            ).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.id!!, used.id!!)),
+            ).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.storageKey, used.storageKey)),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -508,13 +516,14 @@ class PoseAdminMediaFlowTest {
     @DisplayName("다른 포즈가 쓰는 media 로 교체하면 400이고 기존 이미지가 유지된다")
     fun updateWithMediaInUseKeepsImage() {
         val pose: Pose = seedPose()
-        seedPose(mediaId = 20L)
+        val used: Media = seedMedia()
+        seedPose(mediaId = used.id!!)
 
         mockMvc.perform(
             adminPatch(
                 "/admin/pose/{poseId}",
                 pose.id!!,
-            ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":20}"""),
+            ).contentType(MediaType.APPLICATION_JSON).content("""{"storageKey":"${used.storageKey}"}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -532,7 +541,7 @@ class PoseAdminMediaFlowTest {
             adminPatch(
                 "/admin/pose/{poseId}",
                 pose.id!!,
-            ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${media.id}}"""),
+            ).contentType(MediaType.APPLICATION_JSON).content("""{"storageKey":"${media.storageKey}"}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
@@ -550,7 +559,7 @@ class PoseAdminMediaFlowTest {
             adminPatch(
                 "/admin/pose/{poseId}",
                 pose.id!!,
-            ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${logo.id}}"""),
+            ).contentType(MediaType.APPLICATION_JSON).content("""{"storageKey":"${logo.storageKey}"}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))

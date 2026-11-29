@@ -1,6 +1,6 @@
 package com.neki.domain.search.service.qu
 
-import com.neki.core.domain.vo.BranchName
+import com.neki.domain.common.vo.BranchName
 import java.util.Locale
 
 /**

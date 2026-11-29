@@ -25,4 +25,7 @@ object MediaCommand {
     data class GenerateQrDumpUploadTicket(val ownerId: Long)
 
     data class DeleteMedias(val ownerId: Long, val mediaIds: List<Long>)
+
+    // 관리자 경로 업로드 확정. 소유자 대신 관리자 업로드 표시(adminManaged)와 미디어 타입으로 검사한다
+    data class ConfirmAdminUploads(val mediaIds: List<Long>, val mediaType: MediaType)
 }
