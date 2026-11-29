@@ -23,6 +23,7 @@ spring:
       initialize-schema: never
 
 # 어드민 이미지 URL 의 host. admin 은 이미지를 서빙하지 않고 apps/api 의 공개 경로 /file/image/** 를 쓴다
+# apps/api application.yaml 의 app.server.url 과 프로필별로 같은 값이어야 하므로 같이 고친다
 app:
   server:
     url: http://localhost:8080
