@@ -3,7 +3,7 @@ package com.neki.admin.pose.api.controller
 import com.neki.admin.pose.api.dto.PoseAdminConverter
 import com.neki.admin.pose.api.dto.PoseAdminDto
 import com.neki.admin.pose.application.AdminPoseFacade
-import com.neki.admin.pose.application.dto.PoseAdminResult
+import com.neki.admin.pose.application.dto.AdminPoseResult
 import com.neki.core.api.dto.BaseResponse
 import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
@@ -31,7 +31,7 @@ class PoseAdminController(private val poseAdminFacade: AdminPoseFacade) {
 
     @GetMapping
     fun getPoses(@Valid request: PoseAdminDto.Request.GetPoses): BaseResponse<PoseAdminDto.Response.GetPoses> {
-        val result: PoseAdminResult.GetPoses = poseAdminFacade.getPoses(PoseAdminConverter.toQuery(request))
+        val result: AdminPoseResult.GetPoses = poseAdminFacade.getPoses(PoseAdminConverter.toQuery(request))
         return BaseResponse(data = PoseAdminConverter.toResponse(result))
     }
 

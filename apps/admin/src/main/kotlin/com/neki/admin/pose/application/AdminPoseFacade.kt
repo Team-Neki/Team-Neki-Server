@@ -1,7 +1,7 @@
 package com.neki.admin.pose.application
 
-import com.neki.admin.pose.application.dto.PoseAdminCommand
-import com.neki.admin.pose.application.dto.PoseAdminResult
+import com.neki.admin.pose.application.dto.AdminPoseCommand
+import com.neki.admin.pose.application.dto.AdminPoseResult
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -30,17 +30,17 @@ import org.springframework.transaction.annotation.Transactional
 class AdminPoseFacade(private val poseService: PoseService, private val mediaService: MediaService) {
     private val log: Logger = LoggerFactory.getLogger(javaClass)
 
-    fun getPoses(query: PoseQuery.GetAllPoses): PoseAdminResult.GetPoses {
+    fun getPoses(query: PoseQuery.GetAllPoses): AdminPoseResult.GetPoses {
         val page: CountedPage<Pose> = poseService.listAllPoses(query)
         val keys: Map<Long, String> = mediaService.getActiveStorageKeys(
             MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = page.items.map { it.mediaId }),
         )
-        return PoseAdminResult.GetPoses(
+        return AdminPoseResult.GetPoses(
             headCount = query.headCount,
             totalCount = page.totalCount,
             totalPages = page.totalPages,
             poses = page.items.map {
-                PoseAdminResult.GetPoses.PoseInfo(
+                AdminPoseResult.GetPoses.PoseInfo(
                     id = it.id!!,
                     headCount = it.headCount,
                     memo = it.memo,
@@ -54,7 +54,7 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
     }
 
     @Transactional
-    fun uploadPoses(adminCommand: PoseAdminCommand.UploadPoses) {
+    fun uploadPoses(adminCommand: AdminPoseCommand.UploadPoses) {
         val mediaIdsByKey: Map<String, Long> =
             mediaService.getMediaIds(MediaQuery.GetMediaIds(adminCommand.uploads.map { it.storageKey }))
         // 공동 관리 포즈라 특정 사용자에게 귀속시키지 않는다. 업로더는 TB_MEDIA.owner_id 에 남는다
@@ -106,7 +106,7 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
     }
 
     @Transactional
-    fun updatePoseMedia(command: PoseAdminCommand.UpdatePoseMedia) {
+    fun updatePoseMedia(command: AdminPoseCommand.UpdatePoseMedia) {
         // 브랜드 수정처럼 없는 포즈는 storageKey 보다 먼저 NOT_FOUND 로 거른다
         poseService.getPose(command.poseId)
         val mediaId: Long =

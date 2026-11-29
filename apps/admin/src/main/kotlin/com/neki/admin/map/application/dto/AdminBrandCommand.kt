@@ -3,7 +3,7 @@ package com.neki.admin.map.application.dto
 /**
  * 어드민 브랜드 입력. 로고는 storageKey 로 받고 Facade 가 mediaId 로 바꿔 도메인 BrandCommand 를 만든다.
  */
-object BrandAdminCommand {
+object AdminBrandCommand {
     /**
      * brandId 를 뺀 나머지는 null 이면 변경하지 않는다.
      */

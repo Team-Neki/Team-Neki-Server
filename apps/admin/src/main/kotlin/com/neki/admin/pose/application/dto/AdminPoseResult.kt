@@ -4,7 +4,7 @@ import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.PoseRelation
 import java.time.LocalDateTime
 
-object PoseAdminResult {
+object AdminPoseResult {
     data class GetPoses(
         val headCount: HeadCount?,
         val totalCount: Long,
