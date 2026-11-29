@@ -255,7 +255,7 @@ class BrandAdminMediaFlowTest {
     }
 
     @Test
-    fun blankBrandFieldsAndCodeChangeReturn400() {
+    fun blankBrandFieldsAndCodeOnlyUpdateReturn400() {
         val brand = seedBrand()
         mockMvc.perform(
             adminPost("/admin/brand").contentType(MediaType.APPLICATION_JSON)
@@ -272,11 +272,22 @@ class BrandAdminMediaFlowTest {
             adminPatch("/admin/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"code":"NEW_CODE"}"""),
         ).andExpect(status().isBadRequest)
+        brandRepository.findById(brand.id!!).get().code shouldBe "PHOTOGRAY"
+    }
+
+    @Test
+    @DisplayName("수정 요청에 섞인 code 는 무시하고 나머지 필드만 바꾼다")
+    fun codeInUpdateRequestIsIgnored() {
+        val brand = seedBrand()
+
         mockMvc.perform(
             adminPatch("/admin/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"포토그레이2","code":"NEW_CODE"}"""),
         ).andExpect(status().isOk)
-        brandRepository.findById(brand.id!!).get().code shouldBe "PHOTOGRAY"
+
+        val updated: Brand = brandRepository.findById(brand.id!!).get()
+        updated.name shouldBe "포토그레이2"
+        updated.code shouldBe "PHOTOGRAY"
     }
 
     @Test

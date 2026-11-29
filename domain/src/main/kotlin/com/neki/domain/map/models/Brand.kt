@@ -28,8 +28,9 @@ class Brand(
     @Column(name = "name", nullable = false, length = 50)
     var name: String,
 
+    // 수집 원천 키(tb_photo_booth_enriched.platform 등)와 즐겨찾기의 일부라 등록 뒤에는 바꾸지 않는다
     @Column(name = "code", nullable = false, length = 30)
-    var code: String,
+    val code: String,
 
     @Column(name = "media_id", nullable = true)
     var mediaId: Long? = null,
