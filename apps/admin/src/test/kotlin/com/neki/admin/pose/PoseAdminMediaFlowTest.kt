@@ -11,6 +11,7 @@ import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.models.PoseRelation
+import com.neki.domain.pose.service.PoseService
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -20,11 +21,14 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.doThrow
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 import org.springframework.test.context.ActiveProfiles
@@ -67,6 +71,10 @@ class PoseAdminMediaFlowTest {
     // 테스트용 저장소는 항상 객체가 있다고 답하므로 S3 객체가 없는 경우만 덮어쓴다
     @MockitoSpyBean
     lateinit var mediaStorage: MediaStorage
+
+    // H2 스키마에는 uk_pose_source_key 가 없어 동시 등록의 UNIQUE 위반은 저장 단계에서 흉내 낸다
+    @MockitoSpyBean
+    lateinit var poseService: PoseService
 
     private lateinit var adminCookie: Cookie
     private lateinit var uploaderCookie: Cookie
@@ -372,6 +380,21 @@ class PoseAdminMediaFlowTest {
         ).andExpect(status().isConflict)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
         poseRepository.count() shouldBe 1L
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
+    @DisplayName("동시 등록으로 저장 단계에서 sourceKey UNIQUE 위반이 나도 409 D-18 이고 media 확인은 롤백된다")
+    fun uploadPosesMapsConcurrentSourceKeyViolationToConflict() {
+        doThrow(DataIntegrityViolationException("uk_pose_source_key")).`when`(poseService).saveAll(anyList())
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"race_key"}]}""",
+            ),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
     }
 
