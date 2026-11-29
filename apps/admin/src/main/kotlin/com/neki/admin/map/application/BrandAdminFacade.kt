@@ -2,7 +2,6 @@ package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
 import com.neki.admin.media.application.AdminMediaVerifier
-import com.neki.admin.media.application.AdminStorageKeys
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -11,7 +10,9 @@ import com.neki.domain.map.dto.BrandQuery
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandReferenceRepository
 import com.neki.domain.map.service.BrandService
+import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.service.MediaService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -27,18 +28,14 @@ class BrandAdminFacade(
     private val brandService: BrandService,
     private val mediaVerifier: AdminMediaVerifier,
     private val brandReferenceRepository: BrandReferenceRepository,
-    private val storageKeys: AdminStorageKeys,
+    private val mediaService: MediaService,
 ) {
 
-    fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands {
-        val brands: CountedPage<Brand> = brandService.getBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys.of(brands.items.mapNotNull { it.mediaId }))
-    }
+    fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands =
+        toResponse(brandService.getBrands(query))
 
-    fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands {
-        val brands: CountedPage<Brand> = brandService.searchBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys.of(brands.items.mapNotNull { it.mediaId }))
-    }
+    fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands =
+        toResponse(brandService.searchBrands(query))
 
     @Transactional
     fun updateBrand(command: BrandCommand.UpdateBrand) {
@@ -63,5 +60,12 @@ class BrandAdminFacade(
     fun addBrand(command: BrandCommand.AddBrand) {
         brandService.addBrand(command)
         mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.LOGO)
+    }
+
+    private fun toResponse(brands: CountedPage<Brand>): BrandAdminDto.Response.GetBrands {
+        val keys: Map<Long, String> = mediaService.getActiveStorageKeys(
+            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
+        )
+        return BrandAdminDto.Response.GetBrands.of(brands, keys)
     }
 }

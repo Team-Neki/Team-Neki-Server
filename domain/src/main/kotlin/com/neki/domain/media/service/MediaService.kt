@@ -38,6 +38,12 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
     fun getActiveMedias(query: MediaQuery.GetMedias): List<Media> =
         mediaRepository.getActiveMedias(query.ownerId, query.mediaIds)
 
+    /**
+     * 업로드가 확인된(UPLOADED) 미디어의 mediaId -> storageKey. 그 밖의 mediaId 는 결과에 없다.
+     */
+    fun getActiveStorageKeys(query: MediaQuery.GetMediaMetadataList): Map<Long, String> =
+        if (query.mediaIds.isEmpty()) emptyMap() else getActiveMedias(query).associate { it.id!! to it.storageKey }
+
     fun issueUploadTickets(command: MediaCommand.GenerateUploadTicket): MediaUploadTickets {
         val tickets: List<MediaUploadTicket> = command.items.map { item ->
             val storageKey: String = item.filename
