@@ -60,7 +60,7 @@ class AppleOidcCacheTest :
             server.verify()
         }
 
-        test("캐시가 비어 있으면 Apple JWKS 를 호출하고 14일 TTL 로 캐시한다") {
+        test("캐시가 비어 있으면 Apple JWKS 를 호출하고 1일 TTL 로 캐시한다") {
             // Given
             val cache = mockk<AuthCachePort>()
             every { cache.getPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY) } returns null
@@ -79,7 +79,7 @@ class AppleOidcCacheTest :
             // Then
             result shouldBe keys
             server.verify()
-            verify(exactly = 1) { cache.setPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY, keys, Duration.ofDays(14)) }
+            verify(exactly = 1) { cache.setPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY, keys, Duration.ofDays(1)) }
         }
 
         test("Apple 토큰 검증이 실패하면 Apple 공개키 캐시를 비우고 다시 검증한다") {

@@ -2,6 +2,9 @@ spring:
   data:
     redis:
       port: 6379
+      # 기본값(연결 10초, 명령 60초)이면 Redis 장애 때 요청이 그만큼 묶인다. 짧게 끊고 호출부 fallback 으로 넘긴다
+      connect-timeout: 1s
+      timeout: 2s
 ---
 spring:
   config:

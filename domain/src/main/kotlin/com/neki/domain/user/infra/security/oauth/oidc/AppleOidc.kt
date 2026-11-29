@@ -37,8 +37,13 @@ class AppleOidc(
             .retrieve()
             .body(OIDCPublicKeysPayload::class.java)!!
 
-        authRedisCacheAdapter.setPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY, publicKeys, Duration.ofDays(14))
+        authRedisCacheAdapter.setPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY, publicKeys, CACHE_TTL)
 
         return publicKeys
+    }
+
+    companion object {
+        // 새 키는 kid 불일치 -> 캐시 무효화로 바로 반영된다. TTL 은 Apple 이 내린 키를 계속 믿는 기간의 상한이다
+        private val CACHE_TTL: Duration = Duration.ofDays(1)
     }
 }
