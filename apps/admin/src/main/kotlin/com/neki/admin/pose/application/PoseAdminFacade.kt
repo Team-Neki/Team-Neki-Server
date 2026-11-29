@@ -1,6 +1,7 @@
 package com.neki.admin.pose.application
 
 import com.neki.admin.media.application.AdminMediaVerifier
+import com.neki.admin.media.application.AdminStorageKeys
 import com.neki.admin.pose.application.dto.PoseAdminResult
 import com.neki.core.domain.vo.CountedPage
 import com.neki.domain.media.models.MediaType
@@ -19,16 +20,28 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Service
 @Transactional(readOnly = true)
-class PoseAdminFacade(private val poseService: PoseService, private val mediaVerifier: AdminMediaVerifier) {
+class PoseAdminFacade(
+    private val poseService: PoseService,
+    private val mediaVerifier: AdminMediaVerifier,
+    private val storageKeys: AdminStorageKeys,
+) {
 
     fun getPoses(query: PoseQuery.GetAllPoses): PoseAdminResult.GetPoses {
         val page: CountedPage<Pose> = poseService.listAllPoses(query)
+        val keys: Map<Long, String> = storageKeys.of(page.items.map { it.mediaId })
         return PoseAdminResult.GetPoses(
             headCount = query.headCount,
             totalCount = page.totalCount,
             totalPages = page.totalPages,
             poses = page.items.map {
-                PoseAdminResult.GetPoses.PoseInfo(it.id!!, it.mediaId, it.headCount, it.memo, it.updatedAt!!)
+                PoseAdminResult.GetPoses.PoseInfo(
+                    it.id!!,
+                    it.mediaId,
+                    it.headCount,
+                    it.memo,
+                    it.updatedAt!!,
+                    keys[it.mediaId],
+                )
             },
         )
     }

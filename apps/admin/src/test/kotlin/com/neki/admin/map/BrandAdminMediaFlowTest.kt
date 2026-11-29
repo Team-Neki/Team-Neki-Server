@@ -133,6 +133,7 @@ class BrandAdminMediaFlowTest {
             .andExpect(jsonPath("$.data.brandInfos[0].id").value(saved.id))
             .andExpect(jsonPath("$.data.brandInfos[0].code").value("PHOTOGRAY"))
             .andExpect(jsonPath("$.data.brandInfos[0].mediaId").value(media.id))
+            .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(media.storageKey))
     }
 
     @Test

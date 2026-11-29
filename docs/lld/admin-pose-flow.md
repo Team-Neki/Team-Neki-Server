@@ -12,7 +12,7 @@
 | POST | `/admin/pose` | 일괄 등록 |
 | PATCH | `/admin/pose/{poseId}` | 이미지 교체 |
 
-목록 조회는 `CountedPage`를 사용하며 전체 건수와 전체 페이지 수를 반환합니다. 정렬은 `createdAt` 내림차순이고, 일괄 등록으로 `createdAt`이 같은 행은 `id` 내림차순으로 정합니다. 일괄 등록은 한 번에 10건까지 받습니다. 미디어마다 S3 객체를 확인하는 동안 트랜잭션을 잡으므로 업로드 티켓 발급 상한과 같게 둡니다. 사용자 컨텍스트(스크랩, 정렬)가 필요한 API 전용 조회는 admin 어댑터에서 지원하지 않습니다.
+목록 조회는 `CountedPage`를 사용하며 전체 건수와 전체 페이지 수를 반환합니다. 목록은 이미지 URL 대신 `storageKey`를 내려주고, 화면이 apps/api 의 공개 경로 `/file/image/{storageKey}`로 조립합니다. URL 을 내려주면 도메인이 바뀔 때 응답도 바뀌어야 하고, `mediaId`는 점진적으로 없앨 예정이라 화면이 기댈 식별자로 `storageKey`를 씁니다. 업로드가 확인된(`UPLOADED`) 미디어만 `storageKey`를 내려주고 그 밖에는 null 입니다. 정렬은 `createdAt` 내림차순이고, 일괄 등록으로 `createdAt`이 같은 행은 `id` 내림차순으로 정합니다. 일괄 등록은 한 번에 10건까지 받습니다. 미디어마다 S3 객체를 확인하는 동안 트랜잭션을 잡으므로 업로드 티켓 발급 상한과 같게 둡니다. 사용자 컨텍스트(스크랩, 정렬)가 필요한 API 전용 조회는 admin 어댑터에서 지원하지 않습니다.
 
 관리자 공동 관리 포즈의 userId는 null로 저장합니다. 업로더는 `TB_MEDIA.owner_id`에 남습니다. `TB_POSE.user_id` NULL 허용 마이그레이션은 main의 `V30__alter_pose_user_id_nullable.sql`에 있으므로 중복 마이그레이션을 추가하지 않습니다.
 

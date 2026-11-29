@@ -76,6 +76,8 @@ object PoseAdminDto {
                 val headCount: HeadCount,
                 val memo: String?,
                 val updatedAt: LocalDateTime,
+                // 화면은 apps/api 의 /file/image/{storageKey} 로 조립한다. 업로드가 확인되지 않은 미디어면 null
+                val storageKey: String?,
             )
         }
     }

@@ -16,6 +16,7 @@ object PoseAdminResult {
             val headCount: HeadCount,
             val memo: String?,
             val updatedAt: LocalDateTime,
+            val storageKey: String?,
         )
     }
 }
