@@ -78,6 +78,11 @@ class PoseAdminFacade(
     }
 
     @Transactional
+    fun deletePose(command: PoseCommand.DeletePose) {
+        poseService.deletePose(command)
+    }
+
+    @Transactional
     fun updatePoseMedia(command: PoseCommand.UpdatePoseMedia) {
         poseService.updatePoseMedia(command)
         mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.POSE)

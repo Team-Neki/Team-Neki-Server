@@ -22,6 +22,8 @@ object PoseAdminConverter {
     fun toCommand(poseId: Long, request: PoseAdminDto.Request.UpdatePoseMedia): PoseCommand.UpdatePoseMedia =
         PoseCommand.UpdatePoseMedia(poseId, request.mediaId!!)
 
+    fun toDeleteCommand(poseId: Long): PoseCommand.DeletePose = PoseCommand.DeletePose(poseId)
+
     fun toResponse(result: PoseAdminResult.GetPoses): PoseAdminDto.Response.GetPoses = PoseAdminDto.Response.GetPoses(
         headCount = result.headCount,
         totalCount = result.totalCount,

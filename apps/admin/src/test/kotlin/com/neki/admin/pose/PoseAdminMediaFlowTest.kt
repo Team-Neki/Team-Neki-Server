@@ -30,10 +30,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -67,6 +69,9 @@ class PoseAdminMediaFlowTest {
 
     @Autowired
     lateinit var sessions: JdbcIndexedSessionRepository
+
+    @Autowired
+    lateinit var jdbcTemplate: JdbcTemplate
 
     // 테스트용 저장소는 항상 객체가 있다고 답하므로 S3 객체가 없는 경우만 덮어쓴다
     @MockitoSpyBean
@@ -396,6 +401,52 @@ class PoseAdminMediaFlowTest {
         ).andExpect(status().isConflict)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
+    @DisplayName("삭제하면 행은 남고 목록에서 빠지며, 다시 삭제하면 NOT_FOUND 다")
+    fun deletePoseSoftDeletesAndHidesFromList() {
+        val pose: Pose = seedPose(mediaId = 902L)
+
+        mockMvc.perform(delete("/admin/pose/{poseId}", pose.id!!).cookie(adminCookie))
+            .andExpect(status().isOk)
+
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM tb_pose WHERE id = ? AND deleted_at IS NOT NULL",
+            Long::class.java,
+            pose.id,
+        ) shouldBe 1L
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie))
+            .andExpect(jsonPath("$.data.totalCount").value(0))
+        mockMvc.perform(delete("/admin/pose/{poseId}", pose.id!!).cookie(adminCookie))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+    }
+
+    @Test
+    @DisplayName("삭제된 포즈의 sourceKey 는 다시 등록할 수 있다")
+    fun deletedPoseSourceKeyCanBeRegisteredAgain() {
+        val deleted: Pose = poseRepository.save(
+            Pose(userId = null, mediaId = 903L, headCount = HeadCount.ONE, sourceKey = "reuse_key"),
+        )
+        mockMvc.perform(delete("/admin/pose/{poseId}", deleted.id!!).cookie(adminCookie)).andExpect(status().isOk)
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"reuse_key"}]}""",
+            ),
+        ).andExpect(status().isCreated)
+    }
+
+    @Test
+    @DisplayName("ADMIN 이 아닌 사용자는 포즈를 삭제할 수 없다")
+    fun deletePoseRequiresAdmin() {
+        val pose: Pose = seedPose(mediaId = 904L)
+        val userCookie: Cookie = AdminTestSession.login(sessions, AdminTestSession.createUser(userRepository)).cookie
+
+        mockMvc.perform(delete("/admin/pose/{poseId}", pose.id!!).cookie(userCookie)).andExpect(status().isForbidden)
+        poseRepository.existsById(pose.id!!) shouldBe true
     }
 
     @Test
