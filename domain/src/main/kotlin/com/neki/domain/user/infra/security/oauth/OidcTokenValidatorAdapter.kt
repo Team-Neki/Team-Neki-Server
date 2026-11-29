@@ -44,7 +44,13 @@ class OidcTokenValidatorAdapter(
             validateTokenWithPublicKeys(idToken, oidcAdapter, oauthHelperAdapter, platform)
         } catch (e: BusinessException) {
             // 캐시 무효화 후 재시도
-            authRedisCacheAdapter.clearPublicKeys(AuthCacheKeys.KAKAO_OIDC_KEY)
+            val cacheKey: String = when (providerType) {
+                ProviderType.KAKAO -> AuthCacheKeys.KAKAO_OIDC_KEY
+                ProviderType.APPLE -> AuthCacheKeys.APPLE_OIDC_KEY
+                // 공개키 캐시가 없는 provider 는 재시도할 이유가 없다 (OidcRegistry 에 어댑터가 없어 여기까지 오지 않는다)
+                else -> throw e
+            }
+            authRedisCacheAdapter.clearPublicKeys(cacheKey)
             validateTokenWithPublicKeys(idToken, oidcAdapter, oauthHelperAdapter, platform)
         } catch (e: Exception) {
             throw e
