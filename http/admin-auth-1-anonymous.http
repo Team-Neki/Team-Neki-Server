@@ -39,7 +39,7 @@ GET {{adminHost}}/admin/oauth2/authorization/google
 POST {{adminHost}}/admin/media/upload
 Content-Type: application/json
 
-{"items":[{"mediaType":"POSE","contentType":"image/png"}]}
+{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}
 
 > {%
     client.test("O-D-3 익명 업로드 401", () => {

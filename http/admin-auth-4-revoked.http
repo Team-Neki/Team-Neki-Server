@@ -18,7 +18,7 @@ POST {{adminHost}}/admin/media/upload
 Cookie: ADMINSESSION={{adminSession}}
 Content-Type: application/json
 
-{"items":[{"mediaType":"POSE","contentType":"image/png"}]}
+{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}
 
 > {%
     client.test("O-D-15 회수 후 업로드 403", () => {

@@ -29,6 +29,10 @@ class AdminMediaUploadFacade(private val mediaService: MediaService) {
 
     companion object {
         private val ALLOWED_MEDIA_TYPES: Set<MediaType> = setOf(MediaType.LOGO, MediaType.POSE)
-        private val ALLOWED_CONTENT_TYPES: Set<String> = setOf("image/jpeg", "image/png", "image/webp")
+
+        // 이미지는 서버가 S3 에서 받아 프록시하므로 큰 원본 PNG 는 S3 커넥션 풀과 Tomcat 스레드를 고갈시킨다(staging 2026-11-15).
+        // 어드민 웹은 항상 WebP 로 변환해 올리고 서버는 그 규칙을 강제한다. presigned PUT 은 Content-Type 을 서명하므로
+        // 티켓과 다른 형식으로는 S3 에 올릴 수 없다
+        private val ALLOWED_CONTENT_TYPES: Set<String> = setOf("image/webp")
     }
 }
