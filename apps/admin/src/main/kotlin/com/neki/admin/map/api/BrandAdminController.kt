@@ -1,6 +1,6 @@
 package com.neki.admin.map.api
 
-import com.neki.admin.map.application.BrandAdminFacade
+import com.neki.admin.map.application.AdminBrandFacade
 import com.neki.core.api.dto.BaseResponse
 import com.neki.domain.map.dto.BrandCommand
 import jakarta.validation.Valid
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @RestController
 @RequestMapping("/admin/brand")
-class BrandAdminController(private val brandAdminFacade: BrandAdminFacade) {
+class BrandAdminController(private val brandAdminFacade: AdminBrandFacade) {
 
     @GetMapping
     fun getBrands(@Valid request: BrandAdminDto.Request.GetBrands): BaseResponse<BrandAdminDto.Response.GetBrands> =

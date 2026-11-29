@@ -1,7 +1,6 @@
 package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
-import com.neki.admin.media.application.AdminMediaVerifier
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -10,6 +9,7 @@ import com.neki.domain.map.dto.BrandQuery
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandReferenceRepository
 import com.neki.domain.map.service.BrandService
+import com.neki.domain.media.dto.MediaCommand
 import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.models.MediaType
 import com.neki.domain.media.service.MediaService
@@ -17,16 +17,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * fileName       : BrandAdminFacade
+ * fileName       : AdminBrandFacade
  * author         : koo
  * date           : 2026. 8. 8. 오후 5:56
  * description    :
  */
 @Service
 @Transactional(readOnly = true)
-class BrandAdminFacade(
+class AdminBrandFacade(
     private val brandService: BrandService,
-    private val mediaVerifier: AdminMediaVerifier,
     private val brandReferenceRepository: BrandReferenceRepository,
     private val mediaService: MediaService,
 ) {
@@ -53,7 +52,7 @@ class BrandAdminFacade(
         val previousMediaId: Long? = brandService.getBrand(command.brandId).mediaId
         brandService.updateBrand(command)
         command.mediaId?.takeIf { it != previousMediaId }?.let {
-            mediaVerifier.verifyAndConfirm(listOf(it), MediaType.LOGO)
+            mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(it), MediaType.LOGO))
         }
     }
 
@@ -69,6 +68,6 @@ class BrandAdminFacade(
     @Transactional
     fun addBrand(command: BrandCommand.AddBrand) {
         brandService.addBrand(command)
-        mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.LOGO)
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(command.mediaId), MediaType.LOGO))
     }
 }

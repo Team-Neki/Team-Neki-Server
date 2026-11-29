@@ -1,10 +1,10 @@
 package com.neki.admin.pose.application
 
-import com.neki.admin.media.application.AdminMediaVerifier
 import com.neki.admin.pose.application.dto.PoseAdminResult
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
+import com.neki.domain.media.dto.MediaCommand
 import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.models.MediaType
 import com.neki.domain.media.service.MediaService
@@ -19,18 +19,14 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 /**
- * fileName       : PoseAdminFacade
+ * fileName       : AdminPoseFacade
  * author         : koo
  * date           : 2026. 8. 9. 오후 11:44
  * description    :
  */
 @Service
 @Transactional(readOnly = true)
-class PoseAdminFacade(
-    private val poseService: PoseService,
-    private val mediaVerifier: AdminMediaVerifier,
-    private val mediaService: MediaService,
-) {
+class AdminPoseFacade(private val poseService: PoseService, private val mediaService: MediaService) {
     private val log: Logger = LoggerFactory.getLogger(javaClass)
 
     fun getPoses(query: PoseQuery.GetAllPoses): PoseAdminResult.GetPoses {
@@ -64,7 +60,8 @@ class PoseAdminFacade(
         // 한 트랜잭션이라 충돌로 끝나면 media 확인도 함께 롤백된다
         poseService.validateSourceKeysNotRegistered(command)
         saveAll(poses, command)
-        mediaVerifier.verifyAndConfirm(command.uploads.map { it.mediaId }, MediaType.POSE)
+        val mediaIds = command.uploads.map { it.mediaId }
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(mediaIds, MediaType.POSE))
     }
 
     /**
@@ -96,6 +93,6 @@ class PoseAdminFacade(
     @Transactional
     fun updatePoseMedia(command: PoseCommand.UpdatePoseMedia) {
         poseService.updatePoseMedia(command)
-        mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.POSE)
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(command.mediaId), MediaType.POSE))
     }
 }

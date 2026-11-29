@@ -4,7 +4,7 @@
 
 ## 구현 구조
 
-`map/api`의 Controller·Dto·Mapper가 요청을 변환하고 `BrandAdminFacade`가 트랜잭션 경계를 잡아 `:domain`의 `BrandService`에 위임합니다. `DomainServiceConfig`는 `BrandService`만 명시적으로 등록합니다. `BrandRepository` 구현(`BrandRepositoryAdapter`, QueryDSL 목록·검색 `BrandQueryRepository`)과 브랜드 참조 검사(`BrandReferenceRepositoryAdapter`)는 `:domain`의 `map/infra/persist`에 있고 apps:api 와 같은 어댑터를 씁니다.
+`map/api`의 Controller·Dto·Mapper가 요청을 변환하고 `AdminBrandFacade`가 트랜잭션 경계를 잡아 `:domain`의 `BrandService`에 위임합니다. `DomainServiceConfig`는 `BrandService`만 명시적으로 등록합니다. `BrandRepository` 구현(`BrandRepositoryAdapter`, QueryDSL 목록·검색 `BrandQueryRepository`)과 브랜드 참조 검사(`BrandReferenceRepositoryAdapter`)는 `:domain`의 `map/infra/persist`에 있고 apps:api 와 같은 어댑터를 씁니다.
 
 | Method | Path | 동작 |
 | --- | --- | --- |
