@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 @Transactional(readOnly = true)
-class ManualPhotoBoothAdminFacade(
+class AdminManualPhotoBoothFacade(
     private val manualPhotoBoothService: ManualPhotoBoothService,
     private val brandService: BrandService,
 ) {

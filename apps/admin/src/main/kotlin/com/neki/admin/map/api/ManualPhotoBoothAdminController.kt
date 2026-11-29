@@ -1,6 +1,6 @@
 package com.neki.admin.map.api
 
-import com.neki.admin.map.application.ManualPhotoBoothAdminFacade
+import com.neki.admin.map.application.AdminManualPhotoBoothFacade
 import com.neki.core.api.dto.BaseResponse
 import com.neki.domain.map.dto.ManualPhotoBoothCommand
 import io.swagger.v3.oas.annotations.Operation
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @RestController
 @RequestMapping("/admin/photo-booth/manual")
-class ManualPhotoBoothAdminController(private val facade: ManualPhotoBoothAdminFacade) {
+class ManualPhotoBoothAdminController(private val facade: AdminManualPhotoBoothFacade) {
 
     @Operation(summary = "수동 등록 지점 목록", description = "최근 등록순. brandId 를 넘기면 해당 브랜드만 조회한다.")
     @GetMapping
