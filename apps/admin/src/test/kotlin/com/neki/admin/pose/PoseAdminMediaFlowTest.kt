@@ -276,13 +276,16 @@ class PoseAdminMediaFlowTest {
     @DisplayName("존재하지 않는 포즈를 교체하면 400 NOT_FOUND")
     fun updateMissingPoseReturnsNotFound() {
         val media: Media = seedMedia()
-        mockMvc.perform(
-            adminPatch("/admin/pose/{poseId}", 99999L)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"storageKey":"${media.storageKey}"}"""),
-        )
-            .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+        // 없는 storageKey 가 함께 와도 포즈가 없다는 결과가 먼저다
+        listOf(media.storageKey, "pose/missing.png").forEach { storageKey ->
+            mockMvc.perform(
+                adminPatch("/admin/pose/{poseId}", 99999L)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"storageKey":"$storageKey"}"""),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+        }
     }
 
     @Test

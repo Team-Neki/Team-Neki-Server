@@ -107,6 +107,8 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
 
     @Transactional
     fun updatePoseMedia(command: PoseAdminCommand.UpdatePoseMedia) {
+        // 브랜드 수정처럼 없는 포즈는 storageKey 보다 먼저 NOT_FOUND 로 거른다
+        poseService.getPose(command.poseId)
         val mediaId: Long =
             mediaService.getMediaIds(MediaQuery.GetMediaIds(listOf(command.storageKey))).getValue(command.storageKey)
         poseService.updatePoseMedia(PoseCommand.UpdatePoseMedia(command.poseId, mediaId))
