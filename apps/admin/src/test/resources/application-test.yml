@@ -36,9 +36,6 @@ spring:
             jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
             user-info-uri: https://openidconnect.googleapis.com/v1/userinfo
             user-name-attribute: sub
-app:
-  server:
-    url: http://api.test
 server:
   servlet:
     session:

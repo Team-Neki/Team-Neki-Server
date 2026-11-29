@@ -90,12 +90,12 @@ object BrandAdminDto {
                 val supportIosQr: Boolean,
                 val exposeToMap: Boolean,
                 val updatedAt: LocalDate,
-                // apps/api 의 /file/image/** URL. 로고가 없거나 업로드가 확인되지 않은 미디어면 null
-                val imageUrl: String?,
+                // 화면은 apps/api 의 /file/image/{storageKey} 로 조립한다. 로고가 없거나 업로드가 확인되지 않은 미디어면 null
+                val storageKey: String?,
             )
 
             companion object {
-                fun of(page: CountedPage<Brand>, imageUrls: Map<Long, String>): GetBrands = GetBrands(
+                fun of(page: CountedPage<Brand>, storageKeys: Map<Long, String>): GetBrands = GetBrands(
                     brandCounts = page.totalCount,
                     totalPages = page.totalPages,
                     brandInfos = page.items.map {
@@ -108,7 +108,7 @@ object BrandAdminDto {
                             it.supportIosQr,
                             it.exposeToMap,
                             it.updatedAt!!.toLocalDate(),
-                            it.mediaId?.let { mediaId -> imageUrls[mediaId] },
+                            it.mediaId?.let { mediaId -> storageKeys[mediaId] },
                         )
                     },
                 )

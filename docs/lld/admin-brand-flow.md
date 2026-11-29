@@ -14,7 +14,7 @@
 | PATCH | `/admin/brand/{brandId}` | 부분 수정 |
 | DELETE | `/admin/brand/{brandId}` | soft delete |
 
-목록 조회는 `CountedPage`를 사용하며 전체 건수와 전체 페이지 수를 반환합니다. 목록의 `imageUrl`은 apps/api 의 공개 경로 `{app.server.url}/file/image/{storageKey}`이며, admin 은 이미지를 직접 서빙하지 않습니다. 업로드가 확인된(`UPLOADED`) 미디어만 URL 을 만들고 그 밖에는 null 입니다. 삭제 필터는 `Brand`의 `@SQLRestriction`에 맡깁니다. 소프트 삭제 테스트는 JPA 조회 대신 native SQL로 행 존재와 media 연결을 확인합니다.
+목록 조회는 `CountedPage`를 사용하며 전체 건수와 전체 페이지 수를 반환합니다. 목록은 이미지 URL 대신 `storageKey`를 내려주고, 화면이 apps/api 의 공개 경로 `/file/image/{storageKey}`로 조립합니다. URL 을 내려주면 도메인이 바뀔 때 응답도 바뀌어야 하고, `mediaId`는 점진적으로 없앨 예정이라 화면이 기댈 식별자로 `storageKey`를 씁니다. 업로드가 확인된(`UPLOADED`) 미디어만 `storageKey`를 내려주고 그 밖에는 null 입니다. 삭제 필터는 `Brand`의 `@SQLRestriction`에 맡깁니다. 소프트 삭제 테스트는 JPA 조회 대신 native SQL로 행 존재와 media 연결을 확인합니다.
 
 ## 부분 수정과 이미지 변경
 
