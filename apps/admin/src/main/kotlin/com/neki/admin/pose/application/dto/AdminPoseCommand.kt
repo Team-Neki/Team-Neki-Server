@@ -6,7 +6,7 @@ import com.neki.domain.pose.models.PoseRelation
 /**
  * 어드민 포즈 입력. 이미지는 storageKey 로 받고 Facade 가 mediaId 로 바꿔 도메인 PoseCommand 를 만든다.
  */
-object PoseAdminCommand {
+object AdminPoseCommand {
     data class UploadPoses(val uploads: List<Item>) {
         data class Item(
             val storageKey: String,

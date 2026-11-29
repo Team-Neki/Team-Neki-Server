@@ -1,7 +1,7 @@
 package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
-import com.neki.admin.map.application.dto.BrandAdminCommand
+import com.neki.admin.map.application.dto.AdminBrandCommand
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -48,7 +48,7 @@ class AdminBrandFacade(
     }
 
     @Transactional
-    fun updateBrand(command: BrandAdminCommand.UpdateBrand) {
+    fun updateBrand(command: AdminBrandCommand.UpdateBrand) {
         // 기존 로고는 관리자 업로드 표시(admin_managed)가 없으므로, 로고를 바꿀 때만 새 미디어를 검증한다
         val previousMediaId: Long? = brandService.getBrand(command.brandId).mediaId
         val mediaId: Long? = command.storageKey?.let { mediaIdOf(it) }
@@ -77,7 +77,7 @@ class AdminBrandFacade(
     }
 
     @Transactional
-    fun addBrand(command: BrandAdminCommand.AddBrand) {
+    fun addBrand(command: AdminBrandCommand.AddBrand) {
         val mediaId: Long = mediaIdOf(command.storageKey)
         brandService.addBrand(
             BrandCommand.AddBrand(
