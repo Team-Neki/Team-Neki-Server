@@ -4,7 +4,7 @@
 
 ## 구현 구조
 
-`pose/api/controller`의 Controller가 `pose/api/dto`의 `PoseAdminConverter`로 요청을 Command·Query로 바꾸고, `PoseAdminFacade`가 트랜잭션 경계를 잡아 `:domain`의 `PoseService`에 위임합니다. Facade는 `pose/application/dto`의 `PoseAdminResult`를 반환하고 Converter가 이를 응답으로 바꿉니다. `PoseService`는 `BrandService`와 함께 `DomainServiceConfig`에서 명시적으로 등록합니다. `PoseRepository` 구현(`PoseRepositoryAdapter`)과 어드민 목록 조회(`PosesQueryRepository.findAll`·`count`)는 `:domain`의 `pose/infra/persist`에 있고 apps:api 와 같은 어댑터를 씁니다.
+`pose/api/controller`의 Controller가 `pose/api/dto`의 `PoseAdminConverter`로 요청을 Command·Query로 바꾸고, `AdminPoseFacade`가 트랜잭션 경계를 잡아 `:domain`의 `PoseService`에 위임합니다. Facade는 `pose/application/dto`의 `PoseAdminResult`를 반환하고 Converter가 이를 응답으로 바꿉니다. `PoseService`는 `BrandService`와 함께 `DomainServiceConfig`에서 명시적으로 등록합니다. `PoseRepository` 구현(`PoseRepositoryAdapter`)과 어드민 목록 조회(`PosesQueryRepository.findAll`·`count`)는 `:domain`의 `pose/infra/persist`에 있고 apps:api 와 같은 어댑터를 씁니다.
 
 | Method | Path | 동작 |
 | --- | --- | --- |
