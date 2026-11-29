@@ -46,7 +46,7 @@ Request -> Controller -> Mapper(toCommand/toQuery) -> Facade -> 도메인 Servic
 
 admin은 교차 도메인 오케스트레이션이 없어 도메인당 Facade 하나에 조회·등록·수정·삭제를 위임합니다. 기능이 늘어나면 Facade가 비대해질 수 있습니다.
 
-도메인 리포지터리 인터페이스는 `:domain`이 소유하고 admin용 구현 어댑터는 각 기능의 `infra/persist`에 둡니다. 사용자 컨텍스트가 필요한 API 전용 메서드는 `UnsupportedOperationException`으로 지원 범위를 표시합니다. 호출 경로가 없다는 사실이 컴파일 타임에 보장되지는 않습니다.
+도메인 리포지터리 인터페이스는 `:domain`이 소유합니다. 구현이 하나뿐인 어댑터는 layering-policy 대로 `:domain`의 `infra/persist`에 두고 admin 이 `@Import`로 가져옵니다(e.g. `MediaRepositoryAdapter`, `ManualPhotoBoothRepositoryAdapter`). apps:api 와 다른 구현이 필요한 리포지터리(`BrandRepository`, `PoseRepository`)만 admin용 어댑터를 각 기능의 `infra/persist`에 두고, 사용자 컨텍스트가 필요한 API 전용 메서드는 `UnsupportedOperationException`으로 지원 범위를 표시합니다. 호출 경로가 없다는 사실이 컴파일 타임에 보장되지는 않습니다.
 
 목록 조회는 `CountedPage`(전체 건수 + 전체 페이지 수)를 사용합니다. 무한 스크롤용 `Page`(hasNext)와 달리 관리자 화면의 페이지네이션 UI를 전제로 합니다.
 

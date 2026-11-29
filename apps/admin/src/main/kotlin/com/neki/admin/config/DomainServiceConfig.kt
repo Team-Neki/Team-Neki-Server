@@ -1,7 +1,9 @@
 package com.neki.admin.config
 
 import com.neki.domain.map.repository.BrandRepository
+import com.neki.domain.map.repository.ManualPhotoBoothRepository
 import com.neki.domain.map.service.BrandService
+import com.neki.domain.map.service.ManualPhotoBoothService
 import com.neki.domain.pose.repository.PoseRepository
 import com.neki.domain.pose.service.PoseService
 import org.springframework.context.annotation.Bean
@@ -24,4 +26,8 @@ class DomainServiceConfig {
 
     @Bean
     fun poseService(poseRepository: PoseRepository): PoseService = PoseService(poseRepository)
+
+    @Bean
+    fun manualPhotoBoothService(manualPhotoBoothRepository: ManualPhotoBoothRepository): ManualPhotoBoothService =
+        ManualPhotoBoothService(manualPhotoBoothRepository)
 }

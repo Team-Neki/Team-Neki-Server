@@ -1,8 +1,8 @@
 package com.neki.admin.map.infra.persist
 
 import com.neki.admin.map.infra.persist.jpa.BrandQueryRepository
-import com.neki.admin.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.domain.map.dto.BrandQuery
+import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandRepository
 import org.springframework.data.repository.findByIdOrNull
