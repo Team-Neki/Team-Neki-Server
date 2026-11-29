@@ -1,11 +1,14 @@
 package com.neki.admin.pose.api.dto
 
 import com.neki.domain.pose.models.HeadCount
+import com.neki.domain.pose.models.PoseRelation
+import com.neki.domain.pose.models.PoseSourceKey
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 
@@ -18,10 +21,11 @@ import java.time.LocalDateTime
 object PoseAdminDto {
     class Request {
         /**
-         * headCount 는 넘기지 않으면 인원수로 거르지 않는다.
+         * headCount·relation 은 넘기지 않으면 거르지 않는다. relation 을 넘기면 관계가 없는 포즈는 빠진다.
          */
         data class GetPoses(
             val headCount: HeadCount? = null,
+            val relation: PoseRelation? = null,
             @field:Min(value = 0, message = "page는 0 이상이어야 합니다.")
             val page: Int = DEFAULT_PAGE,
             @field:Min(value = 1, message = "size는 1 이상이어야 합니다.")
@@ -44,6 +48,11 @@ object PoseAdminDto {
                 val headCount: HeadCount,
                 @field:Size(max = 255, message = "memo는 255자 이하여야 합니다.")
                 val memo: String?,
+                // 2인 포즈 관계. headCount 가 TWO 일 때만 보낼 수 있고 어기면 요청 전체가 400 D-01
+                val relation: PoseRelation? = null,
+                // 원본 키(PM media_key). 대소문자 구분. 요청 안 중복은 400 D-01, 이미 등록된 키는 409 D-18
+                @field:Pattern(regexp = PoseSourceKey.REGEX, message = "sourceKey 형식이 올바르지 않습니다.")
+                val sourceKey: String? = null,
             )
         }
 
@@ -75,7 +84,12 @@ object PoseAdminDto {
                 val mediaId: Long,
                 val headCount: HeadCount,
                 val memo: String?,
-                val updatedAt: LocalDateTime,
+                val relation: PoseRelation?,
+                val sourceKey: String?,
+                // 목록 정렬 기준(최신순)과 같은 등록 시각
+                val createdAt: LocalDateTime,
+                // 화면은 apps/api 의 /file/image/{storageKey} 로 조립한다. 업로드가 확인되지 않은 미디어면 null
+                val storageKey: String?,
             )
         }
     }

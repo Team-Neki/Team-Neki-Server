@@ -10,19 +10,25 @@ import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
+import com.neki.domain.pose.models.PoseRelation
+import com.neki.domain.pose.service.PoseService
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.Cookie
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.doThrow
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 import org.springframework.test.context.ActiveProfiles
@@ -66,6 +72,10 @@ class PoseAdminMediaFlowTest {
     @MockitoSpyBean
     lateinit var mediaStorage: MediaStorage
 
+    // H2 스키마에는 uk_pose_source_key 가 없어 동시 등록의 UNIQUE 위반은 저장 단계에서 흉내 낸다
+    @MockitoSpyBean
+    lateinit var poseService: PoseService
+
     private lateinit var adminCookie: Cookie
     private lateinit var uploaderCookie: Cookie
     private var uploaderId: Long = 0
@@ -97,7 +107,7 @@ class PoseAdminMediaFlowTest {
 
     private fun issueMediaAsUploader(): Media {
         val response = mockMvc.perform(
-            post("/api/media/upload").cookie(uploaderCookie)
+            post("/admin/media/upload").cookie(uploaderCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""),
         ).andExpect(status().isOk).andReturn().response
@@ -117,7 +127,7 @@ class PoseAdminMediaFlowTest {
         val first: Media = issueMediaAsUploader()
         val second: Media = seedMedia()
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
@@ -139,7 +149,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("중복 mediaId가 섞이면 400이고 아무것도 저장되지 않는다")
     fun duplicateMediaIdsStoreNothing() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
@@ -157,7 +167,7 @@ class PoseAdminMediaFlowTest {
     @Test
     fun missingMediaIdInUploadReturnsInvalidParameter() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":null,"headCount":"ONE","memo":null}]}"""),
         )
@@ -170,12 +180,12 @@ class PoseAdminMediaFlowTest {
     @Test
     fun emptyUploadsAndOversizedMemoReturn400() {
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content("""{"uploads":[]}"""),
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content("""{"uploads":[]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
 
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON)
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":1,"headCount":"ONE","memo":"${"a".repeat(256)}"}]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -190,7 +200,7 @@ class PoseAdminMediaFlowTest {
         val media: Media = seedMedia()
 
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", pose.id!!)
+            adminPatch("/admin/pose/{poseId}", pose.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":${media.id}}"""),
         ).andExpect(status().isOk)
@@ -202,7 +212,7 @@ class PoseAdminMediaFlowTest {
     @Test
     fun missingMediaDoesNotCreatePose() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":99999,"headCount":"ONE","memo":null}]}"""),
         )
@@ -226,7 +236,7 @@ class PoseAdminMediaFlowTest {
         )
 
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":${ordinary.id},"headCount":"ONE"}]}"""),
         )
@@ -242,7 +252,7 @@ class PoseAdminMediaFlowTest {
         val pose: Pose = seedPose()
 
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", pose.id!!)
+            adminPatch("/admin/pose/{poseId}", pose.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"),
         )
@@ -256,7 +266,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("존재하지 않는 포즈를 교체하면 400 NOT_FOUND")
     fun updateMissingPoseReturnsNotFound() {
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", 99999L)
+            adminPatch("/admin/pose/{poseId}", 99999L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":20}"""),
         )
@@ -271,7 +281,7 @@ class PoseAdminMediaFlowTest {
         val latest: Pose = seedPose(mediaId = 2L)
         seedPose(mediaId = 3L, headCount = HeadCount.TWO)
 
-        mockMvc.perform(get("/api/pose").cookie(adminCookie).param("headCount", "ONE").param("size", "1"))
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("headCount", "ONE").param("size", "1"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.headCount").value("ONE"))
             .andExpect(jsonPath("$.data.totalCount").value(2))
@@ -281,8 +291,116 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
+    @DisplayName("목록은 업로드가 확인된 이미지의 storageKey 를 내려주고, 확인되지 않은 이미지는 null 이다")
+    fun getPosesReturnsStorageKeyOnlyForUploadedMedia() {
+        val uploaded: Media = seedMedia().also { it.markAsUploaded() }.let { mediaRepository.save(it) }
+        val pending: Media = seedMedia()
+        val withImage: Pose = seedPose(mediaId = uploaded.id!!)
+        val withoutImage: Pose = seedPose(mediaId = pending.id!!)
+
+        // 최신순이라 나중에 만든 withoutImage 가 먼저 온다
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.poses[0].id").value(withoutImage.id!!))
+            .andExpect(jsonPath("$.data.poses[0].storageKey").value(nullValue()))
+            .andExpect(jsonPath("$.data.poses[1].id").value(withImage.id!!))
+            .andExpect(jsonPath("$.data.poses[1].storageKey").value(uploaded.storageKey))
+    }
+
+    @Test
+    @DisplayName("등록 시 relation·sourceKey 를 저장하고, 목록은 relation 으로 거르며 relation·sourceKey·createdAt 을 함께 내려준다")
+    fun uploadPosesStoresRelationAndSourceKey() {
+        seedPose(mediaId = 900L, headCount = HeadCount.TWO)
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"TWO","relation":"FRIEND","sourceKey":"friend_001"}]}""",
+            ),
+        ).andExpect(status().isCreated)
+
+        val saved: Pose = poseRepository.findAll().single { it.mediaId == media.id }
+        saved.relation shouldBe PoseRelation.FRIEND
+        saved.sourceKey shouldBe "friend_001"
+
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("relation", "FRIEND"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.totalCount").value(1))
+            .andExpect(jsonPath("$.data.poses[0].id").value(saved.id!!))
+            .andExpect(jsonPath("$.data.poses[0].relation").value("FRIEND"))
+            .andExpect(jsonPath("$.data.poses[0].sourceKey").value("friend_001"))
+            .andExpect(jsonPath("$.data.poses[0].createdAt").exists())
+    }
+
+    @Test
+    @DisplayName("2인이 아닌 포즈에 relation 을 붙이면 요청 전체가 400 이다")
+    fun uploadPosesRejectsRelationOnNonTwoHeadCount() {
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","relation":"COUPLE"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        poseRepository.count() shouldBe 0L
+    }
+
+    @Test
+    @DisplayName("sourceKey 형식이 틀리거나 요청 안에서 겹치면 400 이다")
+    fun uploadPosesRejectsInvalidOrDuplicatedSourceKey() {
+        val first: Media = seedMedia()
+        val second: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"bad key!"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${first.id},"headCount":"ONE","sourceKey":"same"},
+                    {"mediaId":${second.id},"headCount":"ONE","sourceKey":"same"}]}""",
+            ),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        poseRepository.count() shouldBe 0L
+    }
+
+    @Test
+    @DisplayName("이미 등록된 sourceKey 가 있으면 409 D-18 이고 포즈를 만들지 않으며 media 도 확인하지 않는다")
+    fun uploadPosesRejectsRegisteredSourceKey() {
+        poseRepository.save(Pose(userId = null, mediaId = 901L, headCount = HeadCount.ONE, sourceKey = "dup_key"))
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"dup_key"}]}""",
+            ),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
+        poseRepository.count() shouldBe 1L
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
+    @DisplayName("동시 등록으로 저장 단계에서 sourceKey UNIQUE 위반이 나도 409 D-18 이고 media 확인은 롤백된다")
+    fun uploadPosesMapsConcurrentSourceKeyViolationToConflict() {
+        doThrow(DataIntegrityViolationException("uk_pose_source_key")).`when`(poseService).saveAll(anyList())
+        val media: Media = seedMedia()
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
+                """{"uploads":[{"mediaId":${media.id},"headCount":"ONE","sourceKey":"race_key"}]}""",
+            ),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_POSE_SOURCE_KEY.code))
+        mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+    }
+
+    @Test
     fun getPosesOverMaxSizeReturns400() {
-        mockMvc.perform(get("/api/pose").cookie(adminCookie).param("size", "101"))
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("size", "101"))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
     }
@@ -290,12 +408,12 @@ class PoseAdminMediaFlowTest {
     @Test
     @DisplayName("비로그인은 401, ADMIN 이 아닌 사용자는 403 이다")
     fun poseEndpointsRequireAdmin() {
-        mockMvc.perform(get("/api/pose")).andExpect(status().isUnauthorized)
+        mockMvc.perform(get("/admin/pose")).andExpect(status().isUnauthorized)
 
         val userCookie: Cookie = AdminTestSession.login(sessions, AdminTestSession.createUser(userRepository)).cookie
-        mockMvc.perform(get("/api/pose").cookie(userCookie)).andExpect(status().isForbidden)
+        mockMvc.perform(get("/admin/pose").cookie(userCookie)).andExpect(status().isForbidden)
         mockMvc.perform(
-            post("/api/pose").cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(1L)),
+            post("/admin/pose").cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(1L)),
         ).andExpect(status().isForbidden)
         poseRepository.count() shouldBe 0L
     }
@@ -304,7 +422,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("한 번에 10건을 넘겨 등록하면 400이다")
     fun uploadOverMaxBatchReturns400() {
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
                 uploadsJson(
                     *LongArray(11) {
                         it + 1L
@@ -325,7 +443,9 @@ class PoseAdminMediaFlowTest {
         val fresh: Media = seedMedia()
 
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.id!!, used.id!!)),
+            adminPost(
+                "/admin/pose",
+            ).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.id!!, used.id!!)),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -341,7 +461,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":20}"""),
         )
@@ -359,7 +479,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${media.id}}"""),
         )
@@ -377,7 +497,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${logo.id}}"""),
         )

@@ -36,7 +36,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.net.InetSocketAddress
 import java.net.URI
@@ -140,7 +140,7 @@ class AdminGoogleLoginE2ETest {
     }
 
     @Test
-    fun databaseFailureDuringGoogleCallbackReturns503() {
+    fun databaseFailureDuringGoogleCallbackRedirectsToLoginWithUnavailable() {
         doThrow(DataRetrievalFailureException("database unavailable"))
             .`when`(accounts).findOrCreate(
                 UserCommand.RegisterAdminAccount(
@@ -149,43 +149,43 @@ class AdminGoogleLoginE2ETest {
                 ),
             )
 
-        val start = mvc.perform(get("/api/oauth2/authorization/google"))
+        val start = mvc.perform(get("/admin/oauth2/authorization/google"))
             .andExpect(status().is3xxRedirection).andReturn().response
         val parameters = decodeQuery(URI(start.redirectedUrl!!).rawQuery)
         provider.nonce = parameters["nonce"].orEmpty()
         val initialCookie = start.getCookie("ADMINSESSION")!!
 
         mvc.perform(
-            get("/api/login/oauth2/code/google").cookie(initialCookie)
+            get("/admin/login/oauth2/code/google").cookie(initialCookie)
                 .param("code", "accepted-code").param("state", parameters.getValue("state")),
-        ).andExpect(status().isServiceUnavailable)
-            .andExpect(jsonPath("$.resultCode").value("D-99"))
+        ).andExpect(status().isFound)
+            .andExpect(redirectedUrl("/login?error=unavailable"))
         assertThat(users.count()).isZero()
     }
 
     private fun completeLogin(expectSuccess: Boolean = true): Cookie {
-        val start = mvc.perform(get("/api/oauth2/authorization/google"))
+        val start = mvc.perform(get("/admin/oauth2/authorization/google"))
             .andExpect(status().is3xxRedirection).andReturn().response
         val parameters: Map<String, String> = decodeQuery(URI(start.redirectedUrl!!).rawQuery)
         provider.nonce = parameters["nonce"].orEmpty()
         val initialCookie: Cookie = start.getCookie("ADMINSESSION")!!
         val callback = mvc.perform(
-            get("/api/login/oauth2/code/google").cookie(initialCookie)
+            get("/admin/login/oauth2/code/google").cookie(initialCookie)
                 .param("code", "accepted-code").param("state", parameters.getValue("state")),
         )
         if (!expectSuccess) {
-            callback.andExpect(status().isUnauthorized)
+            callback.andExpect(status().isFound).andExpect(redirectedUrl("/login?error=login_failed"))
             return initialCookie
         }
-        val response = callback.andExpect(status().is3xxRedirection).andReturn().response
-        assertThat(response.redirectedUrl).endsWith("/api/auth/me")
+        val response = callback.andExpect(status().isFound).andReturn().response
+        assertThat(response.redirectedUrl).isEqualTo("/")
         val authenticatedCookie: Cookie = response.getCookie("ADMINSESSION")!!
         assertThat(authenticatedCookie.value).isNotEqualTo(initialCookie.value)
         return authenticatedCookie
     }
 
     private fun me(cookie: Cookie): JsonNode {
-        val response = mvc.perform(get("/api/auth/me").cookie(cookie))
+        val response = mvc.perform(get("/admin/auth/me").cookie(cookie))
             .andExpect(status().isOk).andReturn().response
         return objectMapper.readTree(response.contentAsString)["data"]
     }

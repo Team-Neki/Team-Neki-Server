@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository
  * fileName       : PoseRepositoryAdapter
  * author         : koo
  * date           : 2026. 8. 10.
- * description    : 어드민은 목록 조회·등록·이미지 교체만 쓴다. 나머지는 사용자 컨텍스트가 필요한 api 전용 기능이다
+ * description    : 어드민은 목록 조회·등록(sourceKey 중복 확인 포함)·이미지 교체만 쓴다. 나머지는 사용자 컨텍스트가 필요한 api 전용 기능이다
  */
 @Repository
 class PoseRepositoryAdapter(
@@ -46,7 +46,8 @@ class PoseRepositoryAdapter(
         sort: PoseSort,
     ): List<PoseWithScrap> = unsupported()
 
-    override fun findExistingSourceKeys(sourceKeys: Collection<String>): Set<String> = unsupported()
+    override fun findExistingSourceKeys(sourceKeys: Collection<String>): Set<String> =
+        queryRepository.findExistingSourceKeys(sourceKeys)
 
     override fun countFilteredPoses(headCount: HeadCount?, relation: PoseRelation?): Long = unsupported()
 

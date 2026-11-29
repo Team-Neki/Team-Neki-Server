@@ -13,6 +13,7 @@ import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.Cookie
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -97,7 +98,7 @@ class BrandAdminMediaFlowTest {
 
     private fun issueMediaAsUploader(): Media {
         val response = mockMvc.perform(
-            post("/api/media/upload").cookie(uploaderCookie)
+            post("/admin/media/upload").cookie(uploaderCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"items":[{"mediaType":"LOGO","contentType":"image/png"}]}"""),
         ).andExpect(status().isOk).andReturn().response
@@ -114,7 +115,7 @@ class BrandAdminMediaFlowTest {
     fun addBrandStoresMediaId() {
         val media: Media = issueMediaAsUploader()
         mockMvc.perform(
-            adminPost("/api/brand")
+            adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${media.id},
@@ -128,11 +129,31 @@ class BrandAdminMediaFlowTest {
         mediaRepository.findById(media.id!!).get().ownerId shouldBe uploaderId
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.UPLOADED
 
-        mockMvc.perform(get("/api/brand").cookie(adminCookie))
+        mockMvc.perform(get("/admin/brand").cookie(adminCookie))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.brandInfos[0].id").value(saved.id))
             .andExpect(jsonPath("$.data.brandInfos[0].code").value("PHOTOGRAY"))
             .andExpect(jsonPath("$.data.brandInfos[0].mediaId").value(media.id))
+            .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(media.storageKey))
+    }
+
+    @Test
+    @DisplayName("목록과 검색은 업로드가 확인된 로고만 storageKey 를 내려주고, 로고가 없거나 확인 전이면 null 이다")
+    fun brandListAndSearchReturnStorageKeyOnlyForUploadedLogo() {
+        val uploaded: Media = seedMedia().also { it.markAsUploaded() }.let { mediaRepository.save(it) }
+        val pending: Media = seedMedia()
+        brandRepository.save(Brand.of("포토C", "PHOTO_C", uploaded.id!!, supportAndroidQr = true, supportIosQr = true))
+        brandRepository.save(Brand.of("포토B", "PHOTO_B", pending.id!!, supportAndroidQr = true, supportIosQr = true))
+        brandRepository.save(Brand(name = "포토A", code = "PHOTO_A", mediaId = null))
+
+        // 이름 내림차순이라 C, B, A 순서다
+        listOf(get("/admin/brand"), get("/admin/brand/search").param("keyword", "포토")).forEach { request ->
+            mockMvc.perform(request.cookie(adminCookie))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(uploaded.storageKey))
+                .andExpect(jsonPath("$.data.brandInfos[1].storageKey").value(nullValue()))
+                .andExpect(jsonPath("$.data.brandInfos[2].storageKey").value(nullValue()))
+        }
     }
 
     @Test
@@ -142,7 +163,7 @@ class BrandAdminMediaFlowTest {
         val media: Media = seedMedia()
 
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!)
+            adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":${media.id}}"""),
         ).andExpect(status().isOk)
@@ -169,7 +190,7 @@ class BrandAdminMediaFlowTest {
         )
 
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!)
+            adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"포토그레이","mediaId":${legacy.id},"exposeToMap":false}"""),
         ).andExpect(status().isOk)
@@ -184,7 +205,7 @@ class BrandAdminMediaFlowTest {
         val media: Media = seedMedia(DomainMediaType.POSE)
 
         mockMvc.perform(
-            adminPost("/api/brand")
+            adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${media.id},
@@ -211,7 +232,7 @@ class BrandAdminMediaFlowTest {
         )
 
         mockMvc.perform(
-            adminPost("/api/brand")
+            adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${ordinary.id},
@@ -230,7 +251,7 @@ class BrandAdminMediaFlowTest {
         val brand: Brand = seedBrand()
 
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!)
+            adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"포토이즘"}"""),
         ).andExpect(status().isOk)
@@ -246,7 +267,7 @@ class BrandAdminMediaFlowTest {
         val brand: Brand = seedBrand()
 
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!)
+            adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"),
         )
@@ -258,17 +279,17 @@ class BrandAdminMediaFlowTest {
     fun blankBrandFieldsAndCodeChangeReturn400() {
         val brand = seedBrand()
         mockMvc.perform(
-            adminPost("/api/brand").contentType(MediaType.APPLICATION_JSON)
+            adminPost("/admin/brand").contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"name":"  ","code":" ","mediaId":1,"supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
                 ),
         ).andExpect(status().isBadRequest)
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
+            adminPatch("/admin/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"name":"  "}"""),
         ).andExpect(status().isBadRequest)
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
+            adminPatch("/admin/brand/{brandId}", brand.id!!).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"code":"NEW_CODE"}"""),
         ).andExpect(status().isBadRequest)
         brandRepository.findById(brand.id!!).get().code shouldBe "PHOTOGRAY"
@@ -279,7 +300,7 @@ class BrandAdminMediaFlowTest {
         val brand = seedBrand()
         jdbcTemplate.update("INSERT INTO TB_PHOTO_BOOTH_MANUAL (id, brand_id) VALUES (?, ?)", 999L, brand.id)
 
-        mockMvc.perform(adminDelete("/api/brand/{brandId}", brand.id!!))
+        mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.BRAND_IN_USE.code))
         brandRepository.findById(brand.id!!).get().deletedAt shouldBe null
@@ -295,7 +316,7 @@ class BrandAdminMediaFlowTest {
             brand.id,
         )
 
-        mockMvc.perform(adminDelete("/api/brand/{brandId}", brand.id!!))
+        mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isOk)
     }
 
@@ -316,7 +337,7 @@ class BrandAdminMediaFlowTest {
             brand.code,
         )
 
-        mockMvc.perform(adminDelete("/api/brand/{brandId}", brand.id!!))
+        mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.BRAND_IN_USE.code))
         brandRepository.findById(brand.id!!).get().deletedAt shouldBe null
@@ -326,7 +347,7 @@ class BrandAdminMediaFlowTest {
     @DisplayName("존재하지 않는 브랜드를 수정하면 400 NOT_FOUND")
     fun updateMissingBrandReturnsNotFound() {
         mockMvc.perform(
-            adminPatch("/api/brand/{brandId}", 99999L)
+            adminPatch("/admin/brand/{brandId}", 99999L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":2}"""),
         )
@@ -339,7 +360,7 @@ class BrandAdminMediaFlowTest {
     fun deleteBrandIsSoftDelete() {
         val brand: Brand = seedBrand()
 
-        mockMvc.perform(adminDelete("/api/brand/{brandId}", brand.id!!))
+        mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isOk)
 
         // soft delete된 행은 @SQLRestriction 때문에 JPA로는 보이지 않으므로 native SQL로 확인한다

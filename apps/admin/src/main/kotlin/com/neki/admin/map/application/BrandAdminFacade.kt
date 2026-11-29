@@ -10,7 +10,9 @@ import com.neki.domain.map.dto.BrandQuery
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandReferenceRepository
 import com.neki.domain.map.service.BrandService
+import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.service.MediaService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -26,16 +28,23 @@ class BrandAdminFacade(
     private val brandService: BrandService,
     private val mediaVerifier: AdminMediaVerifier,
     private val brandReferenceRepository: BrandReferenceRepository,
+    private val mediaService: MediaService,
 ) {
 
     fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands {
         val brands: CountedPage<Brand> = brandService.getBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands)
+        val storageKeys: Map<Long, String> = mediaService.getActiveStorageKeys(
+            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
+        )
+        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys)
     }
 
     fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands {
         val brands: CountedPage<Brand> = brandService.searchBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands)
+        val storageKeys: Map<Long, String> = mediaService.getActiveStorageKeys(
+            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
+        )
+        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys)
     }
 
     @Transactional

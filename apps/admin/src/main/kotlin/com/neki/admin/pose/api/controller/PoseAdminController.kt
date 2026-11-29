@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController
  * description    :
  */
 @RestController
-@RequestMapping("/api/pose")
+@RequestMapping("/admin/pose")
 class PoseAdminController(private val poseAdminFacade: PoseAdminFacade) {
 
     @GetMapping
