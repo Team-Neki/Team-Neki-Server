@@ -1,5 +1,6 @@
 package com.neki.admin.pose.application
 
+import com.neki.admin.pose.application.dto.PoseAdminCommand
 import com.neki.admin.pose.application.dto.PoseAdminResult
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
@@ -41,7 +42,6 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
             poses = page.items.map {
                 PoseAdminResult.GetPoses.PoseInfo(
                     id = it.id!!,
-                    mediaId = it.mediaId,
                     headCount = it.headCount,
                     memo = it.memo,
                     relation = it.relation,
@@ -54,13 +54,28 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
     }
 
     @Transactional
-    fun uploadPoses(command: PoseCommand.UploadPoses) {
+    fun uploadPoses(adminCommand: PoseAdminCommand.UploadPoses) {
+        val mediaIdsByKey: Map<String, Long> =
+            mediaService.getMediaIds(MediaQuery.GetMediaIds(adminCommand.uploads.map { it.storageKey }))
+        // 공동 관리 포즈라 특정 사용자에게 귀속시키지 않는다. 업로더는 TB_MEDIA.owner_id 에 남는다
+        val command = PoseCommand.UploadPoses(
+            userId = null,
+            uploads = adminCommand.uploads.map {
+                PoseCommand.UploadPoses.Item(
+                    mediaIdsByKey.getValue(it.storageKey),
+                    it.headCount,
+                    it.memo,
+                    it.relation,
+                    it.sourceKey,
+                )
+            },
+        )
         val poses: List<Pose> = poseService.createPoses(command)
-        poseService.validateMediaNotInUse(command.uploads.map { it.mediaId })
+        val mediaIds = command.uploads.map { it.mediaId }
+        poseService.validateMediaNotInUse(mediaIds)
         // 한 트랜잭션이라 충돌로 끝나면 media 확인도 함께 롤백된다
         poseService.validateSourceKeysNotRegistered(command)
         saveAll(poses, command)
-        val mediaIds = command.uploads.map { it.mediaId }
         mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(mediaIds, MediaType.POSE))
     }
 
@@ -91,8 +106,10 @@ class AdminPoseFacade(private val poseService: PoseService, private val mediaSer
     }
 
     @Transactional
-    fun updatePoseMedia(command: PoseCommand.UpdatePoseMedia) {
-        poseService.updatePoseMedia(command)
-        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(command.mediaId), MediaType.POSE))
+    fun updatePoseMedia(command: PoseAdminCommand.UpdatePoseMedia) {
+        val mediaId: Long =
+            mediaService.getMediaIds(MediaQuery.GetMediaIds(listOf(command.storageKey))).getValue(command.storageKey)
+        poseService.updatePoseMedia(PoseCommand.UpdatePoseMedia(command.poseId, mediaId))
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(mediaId), MediaType.POSE))
     }
 }

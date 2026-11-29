@@ -1,7 +1,7 @@
 package com.neki.admin.map.api
 
+import com.neki.admin.map.application.dto.BrandAdminCommand
 import com.neki.core.domain.vo.Pagination
-import com.neki.domain.map.dto.BrandCommand
 import com.neki.domain.map.dto.BrandQuery
 
 /**
@@ -16,15 +16,15 @@ fun BrandAdminDto.Request.GetBrands.toQuery(): BrandQuery.GetBrands =
 fun BrandAdminDto.Request.SearchBrands.toQuery(): BrandQuery.SearchBrands =
     BrandQuery.SearchBrands(keyword, Pagination(page, size))
 
-fun toUpdateCommand(brandId: Long, request: BrandAdminDto.Request.UpdateBrand): BrandCommand.UpdateBrand =
-    BrandCommand.UpdateBrand(
+fun toUpdateCommand(brandId: Long, request: BrandAdminDto.Request.UpdateBrand): BrandAdminCommand.UpdateBrand =
+    BrandAdminCommand.UpdateBrand(
         brandId,
         request.name,
-        request.mediaId,
+        request.storageKey,
         request.supportAndroidQr,
         request.supportIosQr,
         request.exposeToMap,
     )
 
-fun BrandAdminDto.Request.AddBrand.toCommand(): BrandCommand.AddBrand =
-    BrandCommand.AddBrand(name, code, mediaId!!, supportAndroidQr, supportIosQr, exposeToMap)
+fun BrandAdminDto.Request.AddBrand.toCommand(): BrandAdminCommand.AddBrand =
+    BrandAdminCommand.AddBrand(name, code, storageKey!!, supportAndroidQr, supportIosQr, exposeToMap)

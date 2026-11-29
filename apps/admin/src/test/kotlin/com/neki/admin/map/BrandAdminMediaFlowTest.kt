@@ -35,7 +35,7 @@ import com.neki.domain.media.models.MediaType as DomainMediaType
 
 /**
  * fileName       : BrandAdminMediaFlowTest
- * description    : 브랜드 이미지(mediaId) 등록·수정·삭제 flow와 예외 처리 통합 테스트
+ * description    : 브랜드 이미지(storageKey) 등록·수정·삭제 flow와 예외 처리 통합 테스트
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -103,8 +103,8 @@ class BrandAdminMediaFlowTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"items":[{"mediaType":"LOGO","contentType":"image/webp"}]}"""),
         ).andExpect(status().isOk).andReturn().response
-        val mediaId = objectMapper.readTree(response.contentAsString)["data"]["items"][0]["mediaId"].asLong()
-        return mediaRepository.findById(mediaId).orElseThrow()
+        val storageKey = objectMapper.readTree(response.contentAsString)["data"]["items"][0]["storageKey"].asText()
+        return mediaRepository.findAllByStorageKeyIn(listOf(storageKey)).single()
     }
 
     private fun seedBrand(): Brand = brandRepository.save(
@@ -112,14 +112,14 @@ class BrandAdminMediaFlowTest {
     )
 
     @Test
-    @DisplayName("등록 시 mediaId와 exposeToMap이 함께 저장된다")
+    @DisplayName("등록 시 storageKey 의 미디어와 exposeToMap이 함께 저장된다")
     fun addBrandStoresMediaId() {
         val media: Media = issueMediaAsUploader()
         mockMvc.perform(
             adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${media.id},
+                    """{"name":"포토그레이","code":"PHOTOGRAY","storageKey":"${media.storageKey}",
                         "supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
                 ),
         ).andExpect(status().isCreated)
@@ -134,7 +134,7 @@ class BrandAdminMediaFlowTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.brandInfos[0].id").value(saved.id))
             .andExpect(jsonPath("$.data.brandInfos[0].code").value("PHOTOGRAY"))
-            .andExpect(jsonPath("$.data.brandInfos[0].mediaId").value(media.id))
+            .andExpect(jsonPath("$.data.brandInfos[0].mediaId").doesNotExist())
             .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(media.storageKey))
     }
 
@@ -158,7 +158,7 @@ class BrandAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("mediaId만 넘겨 수정하면 이미지만 교체된다")
+    @DisplayName("storageKey 만 넘겨 수정하면 이미지만 교체된다")
     fun updateOnlyMediaId() {
         val brand: Brand = seedBrand()
         val media: Media = seedMedia()
@@ -166,7 +166,7 @@ class BrandAdminMediaFlowTest {
         mockMvc.perform(
             adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"mediaId":${media.id}}"""),
+                .content("""{"storageKey":"${media.storageKey}"}"""),
         ).andExpect(status().isOk)
 
         val updated: Brand = brandRepository.findById(brand.id!!).get()
@@ -193,7 +193,7 @@ class BrandAdminMediaFlowTest {
         mockMvc.perform(
             adminPatch("/admin/brand/{brandId}", brand.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"name":"포토그레이","mediaId":${legacy.id},"exposeToMap":false}"""),
+                .content("""{"name":"포토그레이","storageKey":"${legacy.storageKey}","exposeToMap":false}"""),
         ).andExpect(status().isOk)
 
         val updated: Brand = brandRepository.findById(brand.id!!).get()
@@ -209,7 +209,24 @@ class BrandAdminMediaFlowTest {
             adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${media.id},
+                    """{"name":"포토그레이","code":"PHOTOGRAY","storageKey":"${media.storageKey}",
+                    "supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
+
+        brandRepository.count() shouldBe 0L
+    }
+
+    @Test
+    @DisplayName("없는 storageKey 로 등록하면 UPLOAD_FAILED 이고 브랜드가 생기지 않는다")
+    fun unknownStorageKeyDoesNotCreateBrand() {
+        mockMvc.perform(
+            adminPost("/admin/brand")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """{"name":"포토그레이","code":"PHOTOGRAY","storageKey":"logo/missing.png",
                     "supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
                 ),
         )
@@ -236,7 +253,7 @@ class BrandAdminMediaFlowTest {
             adminPost("/admin/brand")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"name":"포토그레이","code":"PHOTOGRAY","mediaId":${ordinary.id},
+                    """{"name":"포토그레이","code":"PHOTOGRAY","storageKey":"${ordinary.storageKey}",
                         "supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
                 ),
         )
@@ -247,7 +264,7 @@ class BrandAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("mediaId 없이 수정하면 기존 이미지가 유지된다")
+    @DisplayName("storageKey 없이 수정하면 기존 이미지가 유지된다")
     fun updateWithoutMediaIdKeepsImage() {
         val brand: Brand = seedBrand()
 
@@ -282,7 +299,7 @@ class BrandAdminMediaFlowTest {
         mockMvc.perform(
             adminPost("/admin/brand").contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"name":"  ","code":" ","mediaId":1,"supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
+                    """{"name":"  ","code":" ","storageKey":"logo/a.png","supportAndroidQr":true,"supportIosQr":true,"exposeToMap":true}""",
                 ),
         ).andExpect(status().isBadRequest)
         mockMvc.perform(
@@ -362,7 +379,7 @@ class BrandAdminMediaFlowTest {
         mockMvc.perform(
             adminPatch("/admin/brand/{brandId}", 99999L)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"mediaId":2}"""),
+                .content("""{"storageKey":"logo/missing.png"}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))

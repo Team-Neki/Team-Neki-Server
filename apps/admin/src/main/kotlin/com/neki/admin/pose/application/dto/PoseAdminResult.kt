@@ -13,7 +13,6 @@ object PoseAdminResult {
     ) {
         data class PoseInfo(
             val id: Long,
-            val mediaId: Long,
             val headCount: HeadCount,
             val memo: String?,
             val relation: PoseRelation?,

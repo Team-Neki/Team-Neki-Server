@@ -48,6 +48,8 @@ admin은 교차 도메인 오케스트레이션이 없어 도메인당 Facade �
 
 application 계층에는 `Admin<도메인>Facade`만 둡니다. 여러 Facade가 함께 쓰는 로직이 생기면 Facade 끼리 부르거나 application 에 보조 `@Service`를 두지 않고, 그 로직이 속한 도메인의 `:domain` 서비스로 옮깁니다. 관리자 업로드 확정(`MediaService.confirmAdminUploads`)과 목록 이미지의 storageKey 조회(`MediaService.getActiveStorageKeys`)가 그 예입니다.
 
+admin API 는 이미지를 `storageKey`로만 주고받습니다(`mediaId` 없음). 도메인 Command 는 `mediaId`를 받으므로, 이미지를 받는 입력은 `application/dto`의 `XxxAdminCommand`로 받고 Facade 가 `MediaService.getMediaIds`로 mediaId 를 찾아 도메인 Command 를 만듭니다. 그 밖의 입력은 도메인 Query·Command 를 그대로 받습니다.
+
 도메인 리포지터리 인터페이스와 구현 어댑터는 layering-policy 대로 모두 `:domain`의 `infra/persist`에 있습니다. apps:api 와 admin 이 같은 어댑터를 쓰고, 어드민 목록 조회처럼 한 앱만 부르는 메서드도 그 어댑터가 구현합니다. admin 은 `:domain`을 스캔하지 않으므로 쓰는 어댑터를 `AdminApplication`의 `@Import`로, JPA 리포지터리를 `@EnableJpaRepositories`로 가져옵니다.
 
 목록 조회는 `CountedPage`(전체 건수 + 전체 페이지 수)를 사용합니다. 무한 스크롤용 `Page`(hasNext)와 달리 관리자 화면의 페이지네이션 UI를 전제로 합니다.

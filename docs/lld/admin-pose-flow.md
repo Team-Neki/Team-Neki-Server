@@ -35,7 +35,7 @@
    ```
 3. 복구합니다 : `UPDATE tb_pose SET deleted_at = NULL WHERE id = :poseId;`
 
-삭제된 포즈의 media 는 재등록에 다시 쓸 수 있습니다. `validateMediaNotInUse` 도 `@SQLRestriction` 으로 살아있는 포즈만 보므로, 삭제 후 같은 mediaId 로 다시 등록해 headCount·relation 을 정정할 수 있습니다. 그 대신 삭제된 행과 살아있는 행이 같은 media 를 가리킬 수 있으므로, 삭제된 포즈의 media·S3 객체를 정리할 때는 `deleted_at IS NULL` 인 포즈가 같은 `media_id` 를 참조하는지 먼저 확인합니다.
+삭제된 포즈의 media 는 재등록에 다시 쓸 수 있습니다. `validateMediaNotInUse` 도 `@SQLRestriction` 으로 살아있는 포즈만 보므로, 삭제 후 같은 storageKey 로 다시 등록해 headCount·relation 을 정정할 수 있습니다. 그 대신 삭제된 행과 살아있는 행이 같은 media 를 가리킬 수 있으므로, 삭제된 포즈의 media·S3 객체를 정리할 때는 `deleted_at IS NULL` 인 포즈가 같은 `media_id` 를 참조하는지 먼저 확인합니다.
 
 삭제는 앱 목록에서 포즈를 빼는 것이고 이미지를 내리지는 않습니다. apps/api 의 `/file/image/{storageKey}` 는 공개 경로라 포즈·media 상태를 보지 않으므로, 이미 URL 을 받은 클라이언트에는 이미지가 계속 내려갑니다. 부적절한 이미지를 차단해야 하면 삭제에 더해 아래를 수동으로 합니다.
 
@@ -45,9 +45,9 @@
 
 ## 이미지 변경
 
-`PATCH /admin/pose/{poseId}`의 body는 `{ "mediaId": n }`이며 mediaId는 필수입니다. `PoseService.updatePoseMedia`가 포즈를 조회하고 `Pose.changeMedia`로 교체합니다. dirty checking과 `@DynamicUpdate`로 media_id 변경을 저장합니다. 하나의 media는 한 포즈에만 연결합니다. 등록과 교체 모두 다른 포즈가 쓰는 mediaId면 400 `INVALID_PARAMETER`로 거부합니다. 지금 쓰는 mediaId를 그대로 보내면 이 검사를 하지 않습니다.
+`PATCH /admin/pose/{poseId}`의 body는 `{ "storageKey": "pose/..." }`이며 storageKey는 필수입니다. `PoseService.updatePoseMedia`가 포즈를 조회하고 `Pose.changeMedia`로 교체합니다. dirty checking과 `@DynamicUpdate`로 media_id 변경을 저장합니다. 하나의 media는 한 포즈에만 연결합니다. 등록과 교체 모두 다른 포즈가 쓰는 이미지면 400 `INVALID_PARAMETER`로 거부합니다. 지금 쓰는 이미지의 storageKey를 그대로 보내면 이 검사를 하지 않습니다.
 
-이미지 바이너리는 admin 서버를 거치지 않습니다. 관리자 세션으로 admin의 업로드 티켓을 발급받아 S3에 직접 올린 뒤, 권한이 있는 관리자가 mediaId를 포즈에 연결합니다.
+이미지 바이너리는 admin 서버를 거치지 않습니다. 관리자 세션으로 admin의 업로드 티켓을 발급받아 S3에 직접 올린 뒤, 권한이 있는 관리자가 티켓의 `storageKey`로 포즈에 연결합니다. admin API 는 이미지를 `storageKey`로만 주고받고 `mediaId`는 요청·응답에 없습니다. Facade 가 `MediaService.getMediaIds`로 mediaId 를 찾아 `TB_POSE.media_id`에 저장합니다.
 
 ```mermaid
 sequenceDiagram
@@ -58,9 +58,10 @@ sequenceDiagram
 
     A->>ADM: POST /admin/media/upload (세션, POSE)
     ADM->>DB: Media 생성 (ownerId=업로더, adminManaged=true)
-    ADM-->>A: mediaId + presigned URL
+    ADM-->>A: storageKey + presigned URL
     A->>S3: PUT presigned URL (이미지 바이너리)
-    A->>ADM: PATCH /admin/pose/{poseId} (다른 ADMIN도 가능)
+    A->>ADM: PATCH /admin/pose/{poseId} storageKey (다른 ADMIN도 가능)
+    ADM->>DB: storageKey 로 Media 조회 (없으면 UPLOAD_FAILED)
     ADM->>DB: 관리자 미디어·POSE 타입·상태 확인
     ADM->>S3: INITIATED면 객체 존재 확인 (HEAD)
     ADM->>DB: Media를 UPLOADED로 전환
@@ -68,4 +69,4 @@ sequenceDiagram
     ADM-->>A: 200 OK
 ```
 
-admin은 mediaId가 없거나 관리자 업로드 미디어가 아니거나 POSE 타입이 아니거나 S3 업로드가 끝나지 않았으면 포즈 변경 전체를 롤백합니다. 등록·수정 권한은 현재 세션의 ADMIN 여부로 검사하며, 업로더의 `ownerId`와 일치할 필요는 없습니다. 이전 mediaId의 TB_MEDIA 레코드와 S3 객체는 정리하지 않습니다.
+admin은 storageKey 에 해당하는 미디어가 없거나 관리자 업로드 미디어가 아니거나 POSE 타입이 아니거나 S3 업로드가 끝나지 않았으면 포즈 변경 전체를 롤백합니다. 등록·수정 권한은 현재 세션의 ADMIN 여부로 검사하며, 업로더의 `ownerId`와 일치할 필요는 없습니다. 이전 이미지의 TB_MEDIA 레코드와 S3 객체는 정리하지 않습니다.

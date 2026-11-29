@@ -6,8 +6,8 @@ import com.neki.domain.pose.models.PoseSourceKey
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
-import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
@@ -43,8 +43,9 @@ object PoseAdminDto {
             val uploads: List<Item>,
         ) {
             data class Item(
-                @field:NotNull(message = "mediaId는 필수 입력값입니다.")
-                val mediaId: Long?,
+                // POST /admin/media/upload 가 내려준 storageKey. 요청 안 중복은 400 D-01
+                @field:NotBlank(message = "storageKey는 필수 입력값입니다.")
+                val storageKey: String?,
                 val headCount: HeadCount,
                 @field:Size(max = 255, message = "memo는 255자 이하여야 합니다.")
                 val memo: String?,
@@ -57,8 +58,8 @@ object PoseAdminDto {
         }
 
         data class UpdatePoseMedia(
-            @field:NotNull(message = "mediaId는 필수 입력값입니다.")
-            val mediaId: Long?,
+            @field:NotBlank(message = "storageKey는 필수 입력값입니다.")
+            val storageKey: String?,
         )
 
         companion object {
@@ -81,7 +82,6 @@ object PoseAdminDto {
         ) {
             data class PoseInfo(
                 val id: Long,
-                val mediaId: Long,
                 val headCount: HeadCount,
                 val memo: String?,
                 val relation: PoseRelation?,

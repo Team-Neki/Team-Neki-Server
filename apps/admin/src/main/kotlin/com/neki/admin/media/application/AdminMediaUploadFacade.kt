@@ -22,7 +22,7 @@ class AdminMediaUploadFacade(private val mediaService: MediaService) {
             method = tickets.firstTicket().method,
             expiresAt = tickets.firstTicket().expiresAt,
             items = tickets.tickets.map { (media, ticket) ->
-                AdminMediaResult.UploadTicket.Item(media.id!!, ticket.url, ticket.contentType)
+                AdminMediaResult.UploadTicket.Item(media.storageKey, ticket.url, ticket.contentType)
             },
         )
     }
