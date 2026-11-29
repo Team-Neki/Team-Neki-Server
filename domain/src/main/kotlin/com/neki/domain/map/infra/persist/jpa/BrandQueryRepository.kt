@@ -1,4 +1,4 @@
-package com.neki.admin.map.infra.persist.jpa
+package com.neki.domain.map.infra.persist.jpa
 
 import com.neki.core.domain.vo.Pagination
 import com.neki.domain.map.dto.BrandQuery
