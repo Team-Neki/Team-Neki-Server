@@ -1,6 +1,7 @@
 package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
+import com.neki.admin.media.application.AdminImageUrls
 import com.neki.admin.media.application.AdminMediaVerifier
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
@@ -26,16 +27,17 @@ class BrandAdminFacade(
     private val brandService: BrandService,
     private val mediaVerifier: AdminMediaVerifier,
     private val brandReferenceRepository: BrandReferenceRepository,
+    private val imageUrls: AdminImageUrls,
 ) {
 
     fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands {
         val brands: CountedPage<Brand> = brandService.getBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands)
+        return BrandAdminDto.Response.GetBrands.of(brands, imageUrls.of(brands.items.mapNotNull { it.mediaId }))
     }
 
     fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands {
         val brands: CountedPage<Brand> = brandService.searchBrands(query)
-        return BrandAdminDto.Response.GetBrands.of(brands)
+        return BrandAdminDto.Response.GetBrands.of(brands, imageUrls.of(brands.items.mapNotNull { it.mediaId }))
     }
 
     @Transactional
