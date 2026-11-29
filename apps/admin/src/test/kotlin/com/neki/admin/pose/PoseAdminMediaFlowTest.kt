@@ -97,7 +97,7 @@ class PoseAdminMediaFlowTest {
 
     private fun issueMediaAsUploader(): Media {
         val response = mockMvc.perform(
-            post("/api/media/upload").cookie(uploaderCookie)
+            post("/admin/media/upload").cookie(uploaderCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""),
         ).andExpect(status().isOk).andReturn().response
@@ -117,7 +117,7 @@ class PoseAdminMediaFlowTest {
         val first: Media = issueMediaAsUploader()
         val second: Media = seedMedia()
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
@@ -139,7 +139,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("중복 mediaId가 섞이면 400이고 아무것도 저장되지 않는다")
     fun duplicateMediaIdsStoreNothing() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """{"uploads":[
@@ -157,7 +157,7 @@ class PoseAdminMediaFlowTest {
     @Test
     fun missingMediaIdInUploadReturnsInvalidParameter() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":null,"headCount":"ONE","memo":null}]}"""),
         )
@@ -170,12 +170,12 @@ class PoseAdminMediaFlowTest {
     @Test
     fun emptyUploadsAndOversizedMemoReturn400() {
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content("""{"uploads":[]}"""),
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content("""{"uploads":[]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
 
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON)
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":1,"headCount":"ONE","memo":"${"a".repeat(256)}"}]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -190,7 +190,7 @@ class PoseAdminMediaFlowTest {
         val media: Media = seedMedia()
 
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", pose.id!!)
+            adminPatch("/admin/pose/{poseId}", pose.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":${media.id}}"""),
         ).andExpect(status().isOk)
@@ -202,7 +202,7 @@ class PoseAdminMediaFlowTest {
     @Test
     fun missingMediaDoesNotCreatePose() {
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":99999,"headCount":"ONE","memo":null}]}"""),
         )
@@ -226,7 +226,7 @@ class PoseAdminMediaFlowTest {
         )
 
         mockMvc.perform(
-            adminPost("/api/pose")
+            adminPost("/admin/pose")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"uploads":[{"mediaId":${ordinary.id},"headCount":"ONE"}]}"""),
         )
@@ -242,7 +242,7 @@ class PoseAdminMediaFlowTest {
         val pose: Pose = seedPose()
 
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", pose.id!!)
+            adminPatch("/admin/pose/{poseId}", pose.id!!)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"),
         )
@@ -256,7 +256,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("존재하지 않는 포즈를 교체하면 400 NOT_FOUND")
     fun updateMissingPoseReturnsNotFound() {
         mockMvc.perform(
-            adminPatch("/api/pose/{poseId}", 99999L)
+            adminPatch("/admin/pose/{poseId}", 99999L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"mediaId":20}"""),
         )
@@ -271,7 +271,7 @@ class PoseAdminMediaFlowTest {
         val latest: Pose = seedPose(mediaId = 2L)
         seedPose(mediaId = 3L, headCount = HeadCount.TWO)
 
-        mockMvc.perform(get("/api/pose").cookie(adminCookie).param("headCount", "ONE").param("size", "1"))
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("headCount", "ONE").param("size", "1"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.headCount").value("ONE"))
             .andExpect(jsonPath("$.data.totalCount").value(2))
@@ -282,7 +282,7 @@ class PoseAdminMediaFlowTest {
 
     @Test
     fun getPosesOverMaxSizeReturns400() {
-        mockMvc.perform(get("/api/pose").cookie(adminCookie).param("size", "101"))
+        mockMvc.perform(get("/admin/pose").cookie(adminCookie).param("size", "101"))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
     }
@@ -290,12 +290,12 @@ class PoseAdminMediaFlowTest {
     @Test
     @DisplayName("비로그인은 401, ADMIN 이 아닌 사용자는 403 이다")
     fun poseEndpointsRequireAdmin() {
-        mockMvc.perform(get("/api/pose")).andExpect(status().isUnauthorized)
+        mockMvc.perform(get("/admin/pose")).andExpect(status().isUnauthorized)
 
         val userCookie: Cookie = AdminTestSession.login(sessions, AdminTestSession.createUser(userRepository)).cookie
-        mockMvc.perform(get("/api/pose").cookie(userCookie)).andExpect(status().isForbidden)
+        mockMvc.perform(get("/admin/pose").cookie(userCookie)).andExpect(status().isForbidden)
         mockMvc.perform(
-            post("/api/pose").cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(1L)),
+            post("/admin/pose").cookie(userCookie).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(1L)),
         ).andExpect(status().isForbidden)
         poseRepository.count() shouldBe 0L
     }
@@ -304,7 +304,7 @@ class PoseAdminMediaFlowTest {
     @DisplayName("한 번에 10건을 넘겨 등록하면 400이다")
     fun uploadOverMaxBatchReturns400() {
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(
                 uploadsJson(
                     *LongArray(11) {
                         it + 1L
@@ -325,7 +325,9 @@ class PoseAdminMediaFlowTest {
         val fresh: Media = seedMedia()
 
         mockMvc.perform(
-            adminPost("/api/pose").contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.id!!, used.id!!)),
+            adminPost(
+                "/admin/pose",
+            ).contentType(MediaType.APPLICATION_JSON).content(uploadsJson(fresh.id!!, used.id!!)),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
@@ -341,7 +343,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":20}"""),
         )
@@ -359,7 +361,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${media.id}}"""),
         )
@@ -377,7 +379,7 @@ class PoseAdminMediaFlowTest {
 
         mockMvc.perform(
             adminPatch(
-                "/api/pose/{poseId}",
+                "/admin/pose/{poseId}",
                 pose.id!!,
             ).contentType(MediaType.APPLICATION_JSON).content("""{"mediaId":${logo.id}}"""),
         )
