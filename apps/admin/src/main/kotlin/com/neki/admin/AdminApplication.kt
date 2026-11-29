@@ -7,8 +7,6 @@ import com.neki.domain.media.infra.storage.s3.S3MediaStorageAdapterConfig
 import com.neki.domain.media.service.MediaService
 import com.neki.domain.user.infra.persist.UserRepositoryAdapter
 import com.neki.domain.user.service.AdminAccountService
-import io.micrometer.core.instrument.MeterRegistry
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.autoconfigure.domain.EntityScan
 import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy
@@ -47,9 +45,6 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
     AdminAccountService::class,
 )
 class AdminApplication {
-    @Bean
-    fun meterRegistry(): MeterRegistry = SimpleMeterRegistry()
-
     // 공유 DB DDL은 api만 적용한다. 미적용·불일치 스키마에서는 admin 기동을 거부한다.
     @Bean
     fun flywayValidateOnly(): FlywayMigrationStrategy = FlywayMigrationStrategy { it.validate() }
