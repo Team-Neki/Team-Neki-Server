@@ -121,14 +121,18 @@ class ManualPhotoBoothAdminE2ETest {
     }
 
     @Test
-    @DisplayName("좌표 범위를 벗어나거나 필수값이 없으면 400 이다")
+    @DisplayName("좌표가 한국 범위를 벗어나거나 필수값이 없으면 400 이다")
     fun addWithInvalidInputReturns400() {
-        // 경도·위도를 바꿔 넣은 흔한 실수는 위도 범위에서 걸린다
-        mockMvc.perform(
-            post("/admin/photo-booth/manual").cookie(adminCookie)
-                .contentType(MediaType.APPLICATION_JSON).content(addJson(longitude = 37.4979, latitude = 127.0276)),
-        ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        // 경도·위도 뒤바꿈, 자릿수 오타, 0·0 은 모두 한국 범위에서 걸린다
+        listOf(37.4979 to 127.0276, 12.70276 to 37.4979, 0.0 to 0.0).forEach { (longitude, latitude) ->
+            mockMvc.perform(
+                post("/admin/photo-booth/manual").cookie(adminCookie)
+                    .contentType(
+                        MediaType.APPLICATION_JSON,
+                    ).content(addJson(longitude = longitude, latitude = latitude)),
+            ).andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+        }
         mockMvc.perform(
             post("/admin/photo-booth/manual").cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -140,7 +144,7 @@ class ManualPhotoBoothAdminE2ETest {
     }
 
     @Test
-    @DisplayName("부분 수정은 넘긴 필드만 바꾸고, 경도·위도는 함께 넘겨야 한다")
+    @DisplayName("부분 수정은 넘긴 필드만 바꾸고, 경도·위도는 함께 넘기며 한국 범위여야 한다")
     fun partialUpdate() {
         val saved: ManualPhotoBooth = addBooth()
 
@@ -155,6 +159,19 @@ class ManualPhotoBoothAdminE2ETest {
         updated.longitude shouldBe 127.1
         updated.latitude shouldBe 37.5
 
+        // phone 은 빈 문자열로 지우고, 브랜드는 바꿀 수 없어 보내도 무시된다
+        mockMvc.perform(
+            patch("/admin/photo-booth/manual/{id}", saved.id!!).cookie(adminCookie)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"phone":"","brandId":99999}"""),
+        ).andExpect(status().isOk)
+        manualRepository.findById(saved.id!!).get().phone shouldBe null
+        manualRepository.findById(saved.id!!).get().brandId shouldBe brand.id
+
+        mockMvc.perform(
+            patch("/admin/photo-booth/manual/{id}", saved.id!!).cookie(adminCookie)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"longitude":12.7,"latitude":37.5}"""),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
         mockMvc.perform(
             patch("/admin/photo-booth/manual/{id}", saved.id!!).cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON).content("""{"longitude":128.0}"""),

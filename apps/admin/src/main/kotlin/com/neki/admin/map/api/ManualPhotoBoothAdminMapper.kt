@@ -14,7 +14,6 @@ fun ManualPhotoBoothAdminDto.Request.UpdateManualPhotoBooth.toCommand(
     manualPhotoBoothId: Long,
 ): ManualPhotoBoothCommand.UpdateManualPhotoBooth = ManualPhotoBoothCommand.UpdateManualPhotoBooth(
     manualPhotoBoothId,
-    brandId,
     branchName,
     address,
     phone,

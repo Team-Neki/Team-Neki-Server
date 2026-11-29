@@ -35,7 +35,7 @@ class ManualPhotoBoothAdminController(private val facade: ManualPhotoBoothAdminF
         summary = "수동 지점 등록",
         description = """
             지도·검색 반영은 저장 즉시가 아니라 다음 Workflow enrich·stores-sync 실행 뒤다.
-            삭제됐거나 없는 brandId 면 400 D-04 다.
+            삭제됐거나 없는 brandId 면 400 D-04, 좌표가 한국 범위(경도 124.5~132.0, 위도 33.0~38.6) 밖이면 400 D-01 이다.
         """,
     )
     @ResponseStatus(HttpStatus.CREATED)
@@ -49,7 +49,10 @@ class ManualPhotoBoothAdminController(private val facade: ManualPhotoBoothAdminF
 
     @Operation(
         summary = "수동 지점 부분 수정",
-        description = "넘긴 필드만 바꾼다. 하나도 넘기지 않거나 경도·위도 중 하나만 넘기면 400 이다.",
+        description = """
+            넘긴 필드만 바꾼다. 하나도 넘기지 않거나 경도·위도 중 하나만 넘기면 400 이다. phone 은 ""(빈 문자열)로 지운다.
+            브랜드는 원천 키(tb_brand.code, manual-<id>)의 일부라 바꿀 수 없으므로 삭제 후 다시 등록한다.
+        """,
     )
     @PatchMapping("/{manualPhotoBoothId}")
     fun updateManualPhotoBooth(

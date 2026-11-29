@@ -27,7 +27,7 @@ class ManualPhotoBooth(
     val id: Long? = null,
 
     @Column(name = "brand_id", nullable = false)
-    var brandId: Long,
+    val brandId: Long,
 
     @Column(name = "branch_name", nullable = false, length = 255)
     var branchName: String,
@@ -50,13 +50,13 @@ class ManualPhotoBooth(
     val latitude: Double get() = location.y
 
     /**
-     * null 인 인자는 변경하지 않는다.
+     * null 인 인자는 변경하지 않는다. phone 은 빈 문자열이면 지운다.
+     * 브랜드는 원천 키(tb_brand.code, manual-<id>)의 일부라 바꾸지 않는다. 바꾸려면 삭제 후 다시 등록한다.
      */
-    fun update(brandId: Long?, branchName: String?, address: String?, phone: String?, location: Point?) {
-        brandId?.let { this.brandId = it }
+    fun update(branchName: String?, address: String?, phone: String?, location: Point?) {
         branchName?.let { this.branchName = it }
         address?.let { this.address = it }
-        phone?.let { this.phone = it }
+        phone?.let { this.phone = it.ifBlank { null } }
         location?.let { this.location = it }
     }
 

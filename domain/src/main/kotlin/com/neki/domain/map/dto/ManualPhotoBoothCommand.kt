@@ -15,10 +15,11 @@ object ManualPhotoBoothCommand {
 
     /**
      * manualPhotoBoothId 를 뺀 나머지는 null 이면 변경하지 않는다. 좌표는 경도·위도를 함께 보내야 바뀐다.
+     * phone 은 빈 문자열이면 지운다.
+     * 브랜드는 바꿀 수 없다. enrich 가 (tb_brand.code, manual-<id>) 를 원천 키로 쓰므로 바꾸면 즐겨찾기·지점 마스터와 어긋난다.
      */
     data class UpdateManualPhotoBooth(
         val manualPhotoBoothId: Long,
-        val brandId: Long?,
         val branchName: String?,
         val address: String?,
         val phone: String?,
@@ -26,7 +27,7 @@ object ManualPhotoBoothCommand {
         val latitude: Double?,
     ) {
         val hasNoChanges: Boolean
-            get() = listOf(brandId, branchName, address, phone, longitude, latitude).all { it == null }
+            get() = listOf(branchName, address, phone, longitude, latitude).all { it == null }
 
         val hasPartialCoordinate: Boolean
             get() = (longitude == null) != (latitude == null)

@@ -2,8 +2,6 @@ package com.neki.admin.map.api
 
 import com.neki.core.domain.vo.CountedPage
 import com.neki.domain.map.models.ManualPhotoBooth
-import jakarta.validation.constraints.DecimalMax
-import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
@@ -24,6 +22,9 @@ object ManualPhotoBoothAdminDto {
             val size: Int = DEFAULT_SIZE,
         )
 
+        /**
+         * 좌표는 한국 범위(경도 124.5~132.0, 위도 33.0~38.6)만 받는다. phone 은 빈 문자열이면 저장하지 않는다.
+         */
         data class AddManualPhotoBooth(
             @field:NotNull(message = "brandId는 필수 입력값입니다.")
             val brandId: Long?,
@@ -36,20 +37,16 @@ object ManualPhotoBoothAdminDto {
             @field:Size(max = 32, message = "phone은 32자 이하여야 합니다.")
             val phone: String? = null,
             @field:NotNull(message = "longitude는 필수 입력값입니다.")
-            @field:DecimalMin(value = "-180", message = "longitude는 -180 이상이어야 합니다.")
-            @field:DecimalMax(value = "180", message = "longitude는 180 이하여야 합니다.")
             val longitude: Double?,
             @field:NotNull(message = "latitude는 필수 입력값입니다.")
-            @field:DecimalMin(value = "-90", message = "latitude는 -90 이상이어야 합니다.")
-            @field:DecimalMax(value = "90", message = "latitude는 90 이하여야 합니다.")
             val latitude: Double?,
         )
 
         /**
          * 넘기지 않은 필드는 변경하지 않는다. 하나도 넘기지 않거나 경도·위도 중 하나만 넘기면 400 이다.
+         * phone 은 빈 문자열("")을 보내면 지운다. 브랜드는 원천 키의 일부라 바꿀 수 없고 삭제 후 다시 등록한다.
          */
         data class UpdateManualPhotoBooth(
-            val brandId: Long? = null,
             @field:Pattern(regexp = ".*\\S.*", message = "branchName은 공백일 수 없습니다.")
             @field:Size(max = 255, message = "branchName은 255자 이하여야 합니다.")
             val branchName: String? = null,
@@ -58,11 +55,7 @@ object ManualPhotoBoothAdminDto {
             val address: String? = null,
             @field:Size(max = 32, message = "phone은 32자 이하여야 합니다.")
             val phone: String? = null,
-            @field:DecimalMin(value = "-180", message = "longitude는 -180 이상이어야 합니다.")
-            @field:DecimalMax(value = "180", message = "longitude는 180 이하여야 합니다.")
             val longitude: Double? = null,
-            @field:DecimalMin(value = "-90", message = "latitude는 -90 이상이어야 합니다.")
-            @field:DecimalMax(value = "90", message = "latitude는 90 이하여야 합니다.")
             val latitude: Double? = null,
         )
 

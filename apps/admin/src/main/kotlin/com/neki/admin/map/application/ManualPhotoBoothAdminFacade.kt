@@ -33,7 +33,6 @@ class ManualPhotoBoothAdminFacade(
 
     @Transactional
     fun updateManualPhotoBooth(command: ManualPhotoBoothCommand.UpdateManualPhotoBooth) {
-        command.brandId?.let { brandService.getBrand(it) }
         manualPhotoBoothService.updateManualPhotoBooth(command)
     }
 
