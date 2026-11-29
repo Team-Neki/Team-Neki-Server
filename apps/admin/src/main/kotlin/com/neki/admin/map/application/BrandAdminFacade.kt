@@ -31,11 +31,21 @@ class BrandAdminFacade(
     private val mediaService: MediaService,
 ) {
 
-    fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands =
-        toResponse(brandService.getBrands(query))
+    fun getBrands(query: BrandQuery.GetBrands): BrandAdminDto.Response.GetBrands {
+        val brands: CountedPage<Brand> = brandService.getBrands(query)
+        val storageKeys: Map<Long, String> = mediaService.getActiveStorageKeys(
+            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
+        )
+        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys)
+    }
 
-    fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands =
-        toResponse(brandService.searchBrands(query))
+    fun searchBrands(query: BrandQuery.SearchBrands): BrandAdminDto.Response.GetBrands {
+        val brands: CountedPage<Brand> = brandService.searchBrands(query)
+        val storageKeys: Map<Long, String> = mediaService.getActiveStorageKeys(
+            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
+        )
+        return BrandAdminDto.Response.GetBrands.of(brands, storageKeys)
+    }
 
     @Transactional
     fun updateBrand(command: BrandCommand.UpdateBrand) {
@@ -60,12 +70,5 @@ class BrandAdminFacade(
     fun addBrand(command: BrandCommand.AddBrand) {
         brandService.addBrand(command)
         mediaVerifier.verifyAndConfirm(listOf(command.mediaId), MediaType.LOGO)
-    }
-
-    private fun toResponse(brands: CountedPage<Brand>): BrandAdminDto.Response.GetBrands {
-        val keys: Map<Long, String> = mediaService.getActiveStorageKeys(
-            MediaQuery.GetMediaMetadataList(ownerId = null, mediaIds = brands.items.mapNotNull { it.mediaId }),
-        )
-        return BrandAdminDto.Response.GetBrands.of(brands, keys)
     }
 }
