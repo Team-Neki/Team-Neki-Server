@@ -35,7 +35,7 @@ class KakaoOidc(
     /**
      * 카카오 OIDC 공개키 조회
      * - 캐시 키: oidcPublicKeys:kakao
-     * - TTL: 6시간
+     * - TTL: 1일 (AppleOidc 와 같음. 새 키는 kid 불일치 시 캐시 무효화로 반영)
      * - 캐시 미스 시 카카오 API 호출 후 캐싱
      */
     override fun getOIDCPublicKey(): OIDCPublicKeysPayload {
@@ -52,8 +52,8 @@ class KakaoOidc(
             .retrieve()
             .body(OIDCPublicKeysPayload::class.java)!!
 
-        // 3. 캐시 저장 (TTL 14일)
-        authRedisCacheAdapter.setPublicKeys(AuthCacheKeys.KAKAO_OIDC_KEY, publicKeys, Duration.ofDays(14))
+        // 3. 캐시 저장 (TTL 1일)
+        authRedisCacheAdapter.setPublicKeys(AuthCacheKeys.KAKAO_OIDC_KEY, publicKeys, Duration.ofDays(1))
 
         return publicKeys
     }
