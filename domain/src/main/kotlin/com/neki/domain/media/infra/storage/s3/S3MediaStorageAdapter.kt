@@ -12,6 +12,8 @@ import software.amazon.awssdk.core.ResponseBytes
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
@@ -79,43 +81,27 @@ class S3MediaStorageAdapter(
             }
     }
 
-    override fun exists(key: String): Boolean = try {
-        s3Client.headObject {
-            it.bucket(props.bucket)
-            it.key(key)
-        }
-        true
-    } catch (_: NoSuchKeyException) {
-        false
-    } catch (e: S3Exception) {
-        // 404 (Not Found)인 경우만 false, 나머지는 throw
-        if (e.statusCode() == 404) {
-            false
-        } else {
-            throw e
-        }
-    }
+    override fun exists(key: String): Boolean = headOrNull(key) != null
 
     override fun inspect(key: String): StoredObject? {
-        val size: Long = try {
-            s3Client.headObject {
-                it.bucket(props.bucket)
-                it.key(key)
-            }.contentLength()
-        } catch (_: NoSuchKeyException) {
-            return null
-        } catch (e: S3Exception) {
-            if (e.statusCode() == 404) return null
-            throw e
-        }
+        val size: Long = headOrNull(key)?.contentLength() ?: return null
         if (size == 0L) return StoredObject(0, ByteArray(0))
         // 형식 판별에 필요한 앞부분만 받는다 (객체가 이보다 짧으면 S3 가 있는 만큼만 준다)
-        val head: ByteArray = s3Client.getObjectAsBytes {
-            it.bucket(props.bucket)
-            it.key(key)
-            it.range("bytes=0-${StoredObject.HEAD_BYTES - 1}")
-        }.asByteArray()
-        return StoredObject(size, head)
+        val request: GetObjectRequest = GetObjectRequest.builder()
+            .bucket(props.bucket)
+            .key(key)
+            .range("bytes=0-${StoredObject.HEAD_BYTES - 1}")
+            .build()
+        return StoredObject(size, s3Client.getObjectAsBytes(request).asByteArray())
+    }
+
+    // 객체가 없으면(404) null, 그 밖의 S3 오류는 던진다
+    private fun headOrNull(key: String): HeadObjectResponse? = try {
+        s3Client.headObject(HeadObjectRequest.builder().bucket(props.bucket).key(key).build())
+    } catch (_: NoSuchKeyException) {
+        null
+    } catch (e: S3Exception) {
+        if (e.statusCode() == 404) null else throw e
     }
 
     override fun generateUploadTicket(key: String, contentType: String): MediaStorageUploadTicket {

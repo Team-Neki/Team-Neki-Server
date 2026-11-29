@@ -48,3 +48,5 @@ sequenceDiagram
 ```
 
 이미지 변경은 dirty checking으로 반영됩니다. storageKey 에 해당하는 미디어가 없거나 관리자 업로드 미디어가 아니거나 LOGO 타입이 아니거나 S3 업로드가 끝나지 않았거나, 객체가 1MiB(`MediaService.ADMIN_UPLOAD_MAX_BYTES`)를 넘거나, 실제 바이트 형식(매직 넘버)이 선언한 Content-Type 과 다르면 브랜드 변경 전체를 롤백합니다. 등록·수정·삭제 권한은 현재 세션의 ADMIN 여부로 검사하며, 업로더의 `ownerId`와 일치할 필요는 없습니다. 이전 로고의 TB_MEDIA 레코드와 S3 객체는 정리하지 않습니다.
+
+거부한 객체는 S3 에서 지웁니다(등록된 적 없는 `INITIATED` 미디어라 안전). 확정 뒤 presigned URL 이 만료되기 전(10분)에 같은 URL 로 다시 PUT 하면 검사 없이 객체가 바뀌는데, 이는 받아들이는 한계입니다. 막아야 하면 presigned POST 의 `content-length-range` 처럼 S3 가 크기를 강제하는 방식을 검토합니다.

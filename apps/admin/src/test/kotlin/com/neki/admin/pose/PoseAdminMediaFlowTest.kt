@@ -27,6 +27,7 @@ import org.mockito.ArgumentMatchers.anyList
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -565,6 +566,7 @@ class PoseAdminMediaFlowTest {
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
         poseRepository.count() shouldBe 0L
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+        verify(mediaStorage).deleteByKey(media.storageKey)
     }
 
     @Test
@@ -581,6 +583,7 @@ class PoseAdminMediaFlowTest {
             .andExpect(jsonPath("$.resultCode").value(ResultCode.UPLOAD_FAILED.code))
         poseRepository.count() shouldBe 0L
         mediaRepository.findById(media.id!!).get().status shouldBe MediaStatus.INITIATED
+        verify(mediaStorage).deleteByKey(media.storageKey)
     }
 
     @Test

@@ -157,14 +157,23 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
 
         medias.filterNot { it.isUploaded() }.forEach { media ->
             val stored: StoredObject? = mediaStorage.inspect(media.storageKey)
-            if (stored == null || stored.size > ADMIN_UPLOAD_MAX_BYTES || !stored.hasSignatureOf(media.contentType)) {
+            val rejectReason: String? = when {
+                stored == null -> "missing"
+                stored.size > ADMIN_UPLOAD_MAX_BYTES -> "too_large"
+                !stored.hasSignatureOf(media.contentType) -> "format_mismatch"
+                else -> null
+            }
+            if (rejectReason != null) {
                 log.warn(
-                    "[AdminUploadRejected] mediaId={} storageKey={} contentType={} size={}",
+                    "[AdminUploadRejected] reason={} mediaId={} storageKey={} contentType={} size={}",
+                    rejectReason,
                     media.id,
                     media.storageKey,
                     media.contentType,
                     stored?.size,
                 )
+                // 등록된 적 없는 INITIATED 객체라 지워도 안전하다. 남겨 두면 이미지 프록시가 key 로 바로 읽을 수 있다
+                if (stored != null) mediaStorage.deleteByKey(media.storageKey)
                 throw BusinessException(ResultCode.UPLOAD_FAILED)
             }
             media.markAsUploaded()

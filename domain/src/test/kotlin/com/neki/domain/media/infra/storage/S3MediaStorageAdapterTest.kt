@@ -10,11 +10,16 @@ import io.micrometer.core.instrument.Timer
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import software.amazon.awssdk.core.ResponseBytes
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
+import software.amazon.awssdk.services.s3.model.S3Exception
 import java.time.Duration
 
 /**
@@ -65,5 +70,44 @@ class S3MediaStorageAdapterTest :
             shouldThrow<NoSuchKeyException> { adapter.fetchBinaryByKey("photo-booth/1/missing.jpg") }
 
             meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
+        }
+
+        test("inspect 는 크기를 HEAD 로 읽고 앞 12바이트만 range GET 으로 받는다") {
+            val webpHead = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBP".toByteArray()
+            every { s3Client.headObject(any<HeadObjectRequest>()) } returns
+                HeadObjectResponse.builder().contentLength(2048).build()
+            val request = slot<GetObjectRequest>()
+            every { s3Client.getObjectAsBytes(capture(request)) } returns
+                ResponseBytes.fromByteArray(GetObjectResponse.builder().build(), webpHead)
+
+            val stored = adapter.inspect("pose/a.webp")!!
+
+            stored.size shouldBe 2048
+            stored.hasSignatureOf("image/webp") shouldBe true
+            request.captured.key() shouldBe "pose/a.webp"
+            request.captured.range() shouldBe "bytes=0-11"
+        }
+
+        test("inspect 는 객체가 없으면(NoSuchKey, 404) null 이고 그 밖의 S3 오류는 던진다") {
+            every { s3Client.headObject(any<HeadObjectRequest>()) } throws
+                NoSuchKeyException.builder().message("missing").build()
+            adapter.inspect("pose/missing.webp").shouldBeNull()
+
+            every { s3Client.headObject(any<HeadObjectRequest>()) } throws
+                S3Exception.builder().statusCode(404).message("not found").build()
+            adapter.inspect("pose/missing.webp").shouldBeNull()
+
+            every { s3Client.headObject(any<HeadObjectRequest>()) } throws
+                S3Exception.builder().statusCode(403).message("forbidden").build()
+            shouldThrow<S3Exception> { adapter.inspect("pose/forbidden.webp") }
+        }
+
+        test("inspect 는 크기 0 인 객체면 GET 하지 않는다") {
+            every { s3Client.headObject(any<HeadObjectRequest>()) } returns
+                HeadObjectResponse.builder().contentLength(0).build()
+
+            adapter.inspect("pose/empty.webp")!!.size shouldBe 0
+
+            verify(exactly = 0) { s3Client.getObjectAsBytes(any<GetObjectRequest>()) }
         }
     })
