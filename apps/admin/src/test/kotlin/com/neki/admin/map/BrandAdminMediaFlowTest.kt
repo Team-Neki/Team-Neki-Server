@@ -13,6 +13,7 @@ import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.Cookie
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -134,6 +135,25 @@ class BrandAdminMediaFlowTest {
             .andExpect(jsonPath("$.data.brandInfos[0].code").value("PHOTOGRAY"))
             .andExpect(jsonPath("$.data.brandInfos[0].mediaId").value(media.id))
             .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(media.storageKey))
+    }
+
+    @Test
+    @DisplayName("목록과 검색은 업로드가 확인된 로고만 storageKey 를 내려주고, 로고가 없거나 확인 전이면 null 이다")
+    fun brandListAndSearchReturnStorageKeyOnlyForUploadedLogo() {
+        val uploaded: Media = seedMedia().also { it.markAsUploaded() }.let { mediaRepository.save(it) }
+        val pending: Media = seedMedia()
+        brandRepository.save(Brand.of("포토C", "PHOTO_C", uploaded.id!!, supportAndroidQr = true, supportIosQr = true))
+        brandRepository.save(Brand.of("포토B", "PHOTO_B", pending.id!!, supportAndroidQr = true, supportIosQr = true))
+        brandRepository.save(Brand(name = "포토A", code = "PHOTO_A", mediaId = null))
+
+        // 이름 내림차순이라 C, B, A 순서다
+        listOf(get("/admin/brand"), get("/admin/brand/search").param("keyword", "포토")).forEach { request ->
+            mockMvc.perform(request.cookie(adminCookie))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.data.brandInfos[0].storageKey").value(uploaded.storageKey))
+                .andExpect(jsonPath("$.data.brandInfos[1].storageKey").value(nullValue()))
+                .andExpect(jsonPath("$.data.brandInfos[2].storageKey").value(nullValue()))
+        }
     }
 
     @Test
