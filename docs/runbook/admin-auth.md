@@ -37,6 +37,11 @@ Next는 로그인 시작·콜백·me·관리 API를 같은 외부 origin으로 �
 
 redirect URI는 Spring의 `ADMIN_OAUTH_REDIRECT_URI` 설정값이 정본입니다. Spring은 이 값을 Google 인증 요청과 code 교환에 그대로 쓰고, 요청 헤더로 다시 계산하지 않습니다. 따라서 Next가 redirect URI를 만들거나 Spring이 Next 경로를 내려줄 필요는 없습니다. 운영에서는 `https://<어드민 웹 공개 도메인>/admin/login/oauth2/code/google`로 설정하고 Google Console에 같은 값을 등록합니다. admin API는 로그인 시작(`/admin/oauth2/authorization/google`)과 콜백(`/admin/login/oauth2/code/google`)을 포함해 모두 `/admin` 아래에 있습니다(모니터링과 HTTP route 를 API 와 나누기 위함). Next는 `/admin/**` 요청을 prefix를 떼지 않고 Spring의 같은 경로로 모두 중계하며, `/admin` 아래에 자체 페이지나 Route Handler를 두지 않습니다. 로그인 시작과 콜백이 같은 origin을 거쳐야 OAuth state를 담은 `ADMINSESSION` 쿠키가 콜백까지 이어집니다.
 
+어드민 웹을 Spring 인증에 연결하려면 중계 외에 두 가지가 더 필요합니다. 2026-11-29 기준 어드민 웹은 자체 better-auth 세션으로 화면 접근을 판정하므로 아래가 갖춰지기 전에는 로그인 화면이 반복됩니다.
+
+- `/admin/**` 는 어드민 웹의 인증 판정(`proxy.ts`)에서 제외함. 제외하지 않으면 익명 사용자의 로그인 시작이 Spring 에 닿기 전에 `/login` 으로 돌아감
+- `/` 등 화면 진입 시 세션 판정은 `GET /admin/auth/me` 응답(401 이면 로그인 필요, `admin=false` 면 권한 대기) 기준으로 함
+
 ## 수동 권한 부여
 
 아래는 psql 예시입니다. 운영자가 내부 사용자 ID와 `provider_type=ADMIN_SSO`, Google 이메일을 확인한 뒤 지정합니다. 일괄 승인하지 않습니다.
@@ -96,6 +101,18 @@ COMMIT;
 5. 미인증 me 401, Google 로그인, DB ADMIN 부여 후 같은 쿠키로 접근, 회수 후 403, POST 로그아웃을 확인합니다. Next UI 연결 전에는 Spring 직접 콜백 개발을 검증하고, 운영 브라우저 접근은 외부 HTTPS 경로 연결 후 확인합니다.
 
 DDL은 API가 소유하며 admin은 테이블을 생성·변경하지 않습니다. 세션을 메모리 저장소로 대체하지 않습니다. 데이터베이스 마이그레이션을 유지한 채 인증 이전의 H2 이미지로 되돌리는 것은 운영 롤백 절차로 사용하지 않습니다.
+
+### 콜백 경로를 바꾸는 배포 (e.g. BACKEND-290 의 `/api` → `/admin`)
+
+콜백 경로가 바뀌면 이미지와 Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 는 항상 짝으로 움직여야 합니다. 둘이 어긋나면 Google 은 옛 콜백으로 돌려보내는데 새 이미지는 그 경로를 기본 거부하므로 로그인이 전부 실패합니다. 파드는 정상 기동하고 probe 도 TCP 라 배포는 성공으로 보입니다.
+
+1. Google Console 의 승인된 redirect URI 에 새 콜백을 추가합니다. 옛 콜백은 남겨 둡니다.
+2. Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 를 새 콜백으로 바꿔 apply 합니다. env 는 파드 재시작 전까지 반영되지 않습니다.
+3. 새 이미지로 admin-api 를 배포합니다. 이미지가 같다면 `kubectl rollout restart deployment/neki-admin-api` 로 재시작합니다.
+4. Google 로그인과 `/admin/auth/me` 를 확인합니다.
+5. 전환을 확인한 뒤 Google Console 에서 옛 콜백을 지웁니다.
+
+롤백할 때도 이미지 태그와 Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 를 함께 옛 값으로 되돌리고 재시작합니다. 그래서 옛 콜백은 전환 확인 전까지 Google Console 에 남겨 둬야 합니다.
 
 ## 테스트
 
