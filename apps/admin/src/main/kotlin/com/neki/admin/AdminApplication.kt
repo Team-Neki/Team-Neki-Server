@@ -1,7 +1,6 @@
 package com.neki.admin
 
 import com.neki.config.aws.S3Properties
-import com.neki.core.properties.AppProperties
 import com.neki.domain.media.infra.persist.MediaRepositoryAdapter
 import com.neki.domain.media.infra.storage.fake.FakeMediaStorageConfig
 import com.neki.domain.media.infra.storage.s3.S3MediaStorageAdapterConfig
@@ -38,7 +37,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
     "com.neki.domain.user.infra.persist.jpa",
     "com.neki.domain.media.infra.persist.jpa",
 )
-@EnableConfigurationProperties(S3Properties::class, AppProperties::class)
+@EnableConfigurationProperties(S3Properties::class)
 @Import(
     S3MediaStorageAdapterConfig::class,
     FakeMediaStorageConfig::class,

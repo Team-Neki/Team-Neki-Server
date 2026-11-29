@@ -282,8 +282,8 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
-    @DisplayName("목록은 업로드가 확인된 이미지의 apps/api /file/image URL 을 내려주고, 확인되지 않은 이미지는 null 이다")
-    fun getPosesReturnsImageUrlOnlyForUploadedMedia() {
+    @DisplayName("목록은 업로드가 확인된 이미지의 storageKey 를 내려주고, 확인되지 않은 이미지는 null 이다")
+    fun getPosesReturnsStorageKeyOnlyForUploadedMedia() {
         val uploaded: Media = seedMedia().also { it.markAsUploaded() }.let { mediaRepository.save(it) }
         val pending: Media = seedMedia()
         val withImage: Pose = seedPose(mediaId = uploaded.id!!)
@@ -293,9 +293,9 @@ class PoseAdminMediaFlowTest {
         mockMvc.perform(get("/admin/pose").cookie(adminCookie))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.poses[0].id").value(withoutImage.id!!))
-            .andExpect(jsonPath("$.data.poses[0].imageUrl").value(nullValue()))
+            .andExpect(jsonPath("$.data.poses[0].storageKey").value(nullValue()))
             .andExpect(jsonPath("$.data.poses[1].id").value(withImage.id!!))
-            .andExpect(jsonPath("$.data.poses[1].imageUrl").value("http://api.test/file/image/${uploaded.storageKey}"))
+            .andExpect(jsonPath("$.data.poses[1].storageKey").value(uploaded.storageKey))
     }
 
     @Test

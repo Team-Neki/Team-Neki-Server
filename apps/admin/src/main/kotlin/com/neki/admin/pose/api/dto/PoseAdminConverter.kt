@@ -25,7 +25,14 @@ object PoseAdminConverter {
         totalCount = result.totalCount,
         totalPages = result.totalPages,
         poses = result.poses.map {
-            PoseAdminDto.Response.GetPoses.PoseInfo(it.id, it.mediaId, it.headCount, it.memo, it.updatedAt, it.imageUrl)
+            PoseAdminDto.Response.GetPoses.PoseInfo(
+                it.id,
+                it.mediaId,
+                it.headCount,
+                it.memo,
+                it.updatedAt,
+                it.storageKey,
+            )
         },
     )
 }
