@@ -10,7 +10,6 @@ import com.neki.domain.pose.models.PoseRelation
 import com.neki.domain.pose.models.PoseSort
 import com.neki.domain.pose.models.PoseWithScrap
 import com.neki.domain.pose.repository.PoseRepository
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Repository
 
 /**
@@ -30,9 +29,10 @@ class PoseRepositoryAdapter(
 
     override fun saveAll(poses: List<Pose>): List<Pose> = jpaRepository.saveAll(poses)
 
-    override fun findById(poseId: Long): Pose? = jpaRepository.findByIdOrNull(poseId)
+    override fun findById(poseId: Long): Pose? = jpaRepository.findByIdAndDeletedAtIsNull(poseId)
 
-    override fun existsByMediaIdIn(mediaIds: List<Long>): Boolean = jpaRepository.existsByMediaIdIn(mediaIds)
+    override fun existsByMediaIdIn(mediaIds: List<Long>): Boolean =
+        jpaRepository.existsByMediaIdInAndDeletedAtIsNull(mediaIds)
 
     override fun listPosesWithScrap(
         userId: Long,
@@ -59,7 +59,7 @@ class PoseRepositoryAdapter(
     override fun count(query: PoseQuery.GetAllPoses): Long =
         queryRepository.countFilteredPoses(query.headCount, query.relation)
 
-    override fun existsPose(poseId: Long): Boolean = jpaRepository.existsById(poseId)
+    override fun existsPose(poseId: Long): Boolean = jpaRepository.existsByIdAndDeletedAtIsNull(poseId)
 
     override fun countPoses(headCount: HeadCount, excludeIds: List<Long>): Long =
         queryRepository.countPoses(headCount, excludeIds)

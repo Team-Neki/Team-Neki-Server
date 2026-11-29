@@ -21,7 +21,7 @@
 
 ## 삭제
 
-`DELETE /admin/pose/{poseId}`는 `TB_POSE.deleted_at`을 채우는 soft delete 입니다(V50). `Pose`의 `@SQLRestriction("deleted_at IS NULL")`로 어드민 목록과 앱의 목록·상세·랜덤·스크랩 목록에서 함께 빠집니다. 사용자 스크랩 행과 media 는 지우지 않습니다. `uk_pose_source_key`는 살아있는 행에만 거는 partial unique index 라 삭제된 포즈의 sourceKey 는 다시 등록할 수 있고, 사전 검사(`findExistingSourceKeys`)도 같은 범위를 봅니다. 없거나 이미 삭제된 포즈는 400 `NOT_FOUND`입니다.
+`DELETE /admin/pose/{poseId}`는 `TB_POSE.deleted_at`을 채우는 soft delete 입니다(V50). 포즈를 읽는 리포지터리 쿼리(`PosesQueryRepository`, `JpaPoseRepository`의 `...AndDeletedAtIsNull`)가 모두 `deleted_at IS NULL`을 걸어 어드민 목록과 앱의 목록·상세·랜덤·스크랩 목록에서 함께 빠집니다. 사용자 스크랩 행과 media 는 지우지 않습니다. `uk_pose_source_key`는 살아있는 행에만 거는 partial unique index 라 삭제된 포즈의 sourceKey 는 다시 등록할 수 있고, 사전 검사(`findExistingSourceKeys`)도 같은 범위를 봅니다. 없거나 이미 삭제된 포즈는 400 `NOT_FOUND`입니다.
 
 삭제는 `[AdminPoseDelete] poseId sourceKey mediaId adminId` INFO 로그를 남깁니다. 복구 API 는 없고 수동 SQL 로 되돌립니다. 복구 UPDATE 는 등록 때의 사전 검사(`findExistingSourceKeys`, `validateMediaNotInUse`)를 거치지 않으므로 아래 순서로 합니다.
 
@@ -35,7 +35,7 @@
    ```
 3. 복구합니다 : `UPDATE tb_pose SET deleted_at = NULL WHERE id = :poseId;`
 
-삭제된 포즈의 media 는 재등록에 다시 쓸 수 있습니다. `validateMediaNotInUse` 도 `@SQLRestriction` 으로 살아있는 포즈만 보므로, 삭제 후 같은 mediaId 로 다시 등록해 headCount·relation 을 정정할 수 있습니다. 그 대신 삭제된 행과 살아있는 행이 같은 media 를 가리킬 수 있으므로, 삭제된 포즈의 media·S3 객체를 정리할 때는 `deleted_at IS NULL` 인 포즈가 같은 `media_id` 를 참조하는지 먼저 확인합니다.
+삭제된 포즈의 media 는 재등록에 다시 쓸 수 있습니다. `validateMediaNotInUse` 도 살아있는 포즈만 보므로(`existsByMediaIdInAndDeletedAtIsNull`), 삭제 후 같은 mediaId 로 다시 등록해 headCount·relation 을 정정할 수 있습니다. 그 대신 삭제된 행과 살아있는 행이 같은 media 를 가리킬 수 있으므로, 삭제된 포즈의 media·S3 객체를 정리할 때는 `deleted_at IS NULL` 인 포즈가 같은 `media_id` 를 참조하는지 먼저 확인합니다.
 
 삭제는 앱 목록에서 포즈를 빼는 것이고 이미지를 내리지는 않습니다. apps/api 의 `/file/image/{storageKey}` 는 공개 경로라 포즈·media 상태를 보지 않으므로, 이미 URL 을 받은 클라이언트에는 이미지가 계속 내려갑니다. 부적절한 이미지를 차단해야 하면 삭제에 더해 아래를 수동으로 합니다.
 

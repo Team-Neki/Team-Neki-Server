@@ -44,11 +44,13 @@ class BrandQueryRepository(private val queryFactory: JPAQueryFactory) {
         .fetchOne() ?: 0L
 
     private fun conditions(query: BrandQuery.GetBrands): Array<Predicate?> = arrayOf(
+        brand.deletedAt.isNull,
         query.supportsQr?.let { supportsQr(it) },
         query.exposeToMap?.let { brand.exposeToMap.eq(it) },
     )
 
     private fun conditions(query: BrandQuery.SearchBrands): Array<Predicate?> = arrayOf(
+        brand.deletedAt.isNull,
         matchesKeyword(query.keyword),
     )
 

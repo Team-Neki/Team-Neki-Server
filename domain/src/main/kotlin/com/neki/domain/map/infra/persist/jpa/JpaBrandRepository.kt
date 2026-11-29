@@ -12,17 +12,19 @@ import org.springframework.data.repository.query.Param
  * description    : Brand JPA Repository
  */
 interface JpaBrandRepository : JpaRepository<Brand, Long> {
-    fun findAllByOrderByIdAsc(): List<Brand>
+    fun findByIdAndDeletedAtIsNull(id: Long): Brand?
 
-    @Query("select b.id from Brand b where b.exposeToMap = true")
+    fun findAllByDeletedAtIsNullOrderByIdAsc(): List<Brand>
+
+    @Query("select b.id from Brand b where b.exposeToMap = true and b.deletedAt is null")
     fun findVisibleIds(): List<Long>
 
-    @Query("select b.id from Brand b where b.exposeToMap = true and b.id in :ids")
+    @Query("select b.id from Brand b where b.exposeToMap = true and b.deletedAt is null and b.id in :ids")
     fun findVisibleIdsByIdIn(@Param("ids") ids: List<Long>): List<Long>
 
-    fun findByCode(code: String): Brand?
+    fun findByCodeAndDeletedAtIsNull(code: String): Brand?
 
-    fun existsByName(name: String): Boolean
+    fun existsByNameAndDeletedAtIsNull(name: String): Boolean
 
-    fun existsByCode(code: String): Boolean
+    fun existsByCodeAndDeletedAtIsNull(code: String): Boolean
 }

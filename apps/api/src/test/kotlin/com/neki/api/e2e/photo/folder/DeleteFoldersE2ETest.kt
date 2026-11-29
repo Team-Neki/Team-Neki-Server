@@ -217,8 +217,8 @@ class DeleteFoldersE2ETest : PhotoImageE2ETestBase() {
 
         // Then: 폴더와 사진 모두 삭제됨
         assertThat(folderRepository.findById(folder.id!!)).isEmpty
-        assertThat(photoImageRepository.findById(photo1.id!!)).isEmpty
-        assertThat(photoImageRepository.findById(photo2.id!!)).isEmpty
+        assertThat(photoImageRepository.findById(photo1.id!!).get().deletedAt).isNotNull()
+        assertThat(photoImageRepository.findById(photo2.id!!).get().deletedAt).isNotNull()
     }
 
     @Test
@@ -273,8 +273,8 @@ class DeleteFoldersE2ETest : PhotoImageE2ETestBase() {
         // Then
         assertThat(folderRepository.findById(folder1.id!!)).isEmpty
         assertThat(folderRepository.findById(folder2.id!!)).isEmpty
-        assertThat(photoImageRepository.findById(photo1.id!!)).isEmpty
-        assertThat(photoImageRepository.findById(photo2.id!!)).isEmpty
+        assertThat(photoImageRepository.findById(photo1.id!!).get().deletedAt).isNotNull()
+        assertThat(photoImageRepository.findById(photo2.id!!).get().deletedAt).isNotNull()
     }
 
     @Test
@@ -320,7 +320,7 @@ class DeleteFoldersE2ETest : PhotoImageE2ETestBase() {
 
         // Then
         assertThat(folderRepository.findById(folder.id!!)).isEmpty
-        assertThat(photoImageRepository.findById(photo.id!!)).isEmpty
+        assertThat(photoImageRepository.findById(photo.id!!).get().deletedAt).isNotNull()
         assertThat(favoritePhotoRepository.countByIdUserId(testUser.id!!)).isEqualTo(0)
     }
 

@@ -57,7 +57,7 @@ class PhotoImageRepositoryAdapter(
     ): List<PhotoImage> = queryRepository.findOwnedFavoritePhotos(userId, offset, limit, sortOrder)
 
     override fun deleteOwnedPhotos(userId: Long, photoIds: List<Long>): List<PhotoImage> {
-        val photos = jpaRepository.findAllByUserIdAndIdIn(userId, photoIds)
+        val photos = jpaRepository.findAllByUserIdAndIdInAndDeletedAtIsNull(userId, photoIds)
 
         if (photos.isEmpty()) {
             return emptyList()
@@ -74,13 +74,13 @@ class PhotoImageRepositoryAdapter(
     }
 
     override fun getOwnedPhoto(userId: Long, photoId: Long): PhotoImage? =
-        jpaRepository.findByUserIdAndId(userId, photoId)
+        jpaRepository.findByUserIdAndIdAndDeletedAtIsNull(userId, photoId)
 
     override fun getOwnedPhotos(userId: Long, photoIds: List<Long>): List<PhotoImage> =
-        jpaRepository.findAllByUserIdAndIdIn(userId, photoIds)
+        jpaRepository.findAllByUserIdAndIdInAndDeletedAtIsNull(userId, photoIds)
 
     override fun existsOwnedPhoto(userId: Long, photoId: Long): Boolean =
-        jpaRepository.existsByUserIdAndId(userId, photoId)
+        jpaRepository.existsByUserIdAndIdAndDeletedAtIsNull(userId, photoId)
 
     override fun getLatestFavoritePhoto(userId: Long): PhotoImage? = queryRepository.findLatestFavoritePhoto(userId)
 

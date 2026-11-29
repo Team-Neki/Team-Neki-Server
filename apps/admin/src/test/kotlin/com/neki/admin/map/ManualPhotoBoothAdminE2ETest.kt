@@ -8,6 +8,7 @@ import com.neki.domain.map.models.Brand
 import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.BeforeEach
@@ -59,8 +60,7 @@ class ManualPhotoBoothAdminE2ETest {
 
     @BeforeEach
     fun setUp() {
-        // @SQLRestriction 은 삭제된 행을 숨기므로 JPA 대신 SQL 로 전부 지운다
-        jdbcTemplate.update("DELETE FROM TB_PHOTO_BOOTH_MANUAL")
+        manualRepository.deleteAllInBatch()
         jdbcTemplate.update("DELETE FROM tb_photo_booth_search_read")
         jdbcTemplate.update("DELETE FROM tb_photo_booth_search_write")
         brandRepository.deleteAll()
@@ -196,11 +196,7 @@ class ManualPhotoBoothAdminE2ETest {
         mockMvc.perform(delete("/admin/photo-booth/manual/{id}", saved.id!!).cookie(adminCookie))
             .andExpect(status().isOk)
 
-        jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM TB_PHOTO_BOOTH_MANUAL WHERE id = ? AND deleted_at IS NOT NULL",
-            Long::class.java,
-            saved.id,
-        ) shouldBe 1L
+        manualRepository.findById(saved.id!!).get().deletedAt.shouldNotBeNull()
         mockMvc.perform(get("/admin/photo-booth/manual").cookie(adminCookie))
             .andExpect(jsonPath("$.data.totalCount").value(0))
         mockMvc.perform(delete("/admin/photo-booth/manual/{id}", saved.id!!).cookie(adminCookie))

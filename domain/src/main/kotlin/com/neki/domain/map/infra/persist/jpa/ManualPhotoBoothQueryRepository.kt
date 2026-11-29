@@ -26,6 +26,7 @@ class ManualPhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory)
         .fetchOne() ?: 0L
 
     private fun conditions(query: ManualPhotoBoothQuery.GetManualPhotoBooths): Array<Predicate?> = arrayOf(
+        manualPhotoBooth.deletedAt.isNull,
         query.brandId?.let { manualPhotoBooth.brandId.eq(it) },
     )
 }

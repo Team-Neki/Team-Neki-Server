@@ -42,6 +42,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
             scrapPose.id.poseId.eq(pose.id),
         )
         .where(
+            pose.deletedAt.isNull,
             pose.id.eq(poseId),
         )
         .fetchOne()
@@ -69,6 +70,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
             scrapPose.id.userId.eq(userId),
         )
         .where(
+            pose.deletedAt.isNull,
             headCount?.let { pose.headCount.eq(it) },
             relation?.let { pose.relation.eq(it) },
         )
@@ -81,6 +83,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
         .select(pose.count())
         .from(pose)
         .where(
+            pose.deletedAt.isNull,
             headCount?.let { pose.headCount.eq(it) },
             relation?.let { pose.relation.eq(it) },
         )
@@ -104,6 +107,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
             scrapPose.id.poseId.eq(pose.id),
         )
         .where(
+            pose.deletedAt.isNull,
             scrapPose.id.userId.eq(userId),
         )
         .orderBy(
@@ -124,6 +128,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
             scrapPose.id.poseId.eq(pose.id),
         )
         .where(
+            pose.deletedAt.isNull,
             scrapPose.id.userId.eq(userId),
         )
         .fetchOne() ?: 0L
@@ -133,6 +138,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
     fun findAll(query: PoseQuery.GetAllPoses): List<Pose> = queryFactory
         .selectFrom(pose)
         .where(
+            pose.deletedAt.isNull,
             query.headCount?.let { pose.headCount.eq(it) },
             query.relation?.let { pose.relation.eq(it) },
         )
@@ -148,7 +154,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
         return queryFactory
             .select(pose.sourceKey)
             .from(pose)
-            .where(pose.sourceKey.`in`(sourceKeys))
+            .where(pose.deletedAt.isNull, pose.sourceKey.`in`(sourceKeys))
             .fetch()
             .filterNotNull()
             .toSet()
@@ -158,6 +164,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
         .select(pose.count())
         .from(pose)
         .where(
+            pose.deletedAt.isNull,
             pose.headCount.eq(headCount),
             excludeIds.takeIf { it.isNotEmpty() }?.let { pose.id.notIn(it) },
         )
@@ -166,6 +173,7 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
     fun findPoseByOffset(offset: Long, headCount: HeadCount, excludeIds: List<Long>): Pose? = queryFactory
         .selectFrom(pose)
         .where(
+            pose.deletedAt.isNull,
             pose.headCount.eq(headCount),
             excludeIds.takeIf { it.isNotEmpty() }?.let { pose.id.notIn(it) },
         )

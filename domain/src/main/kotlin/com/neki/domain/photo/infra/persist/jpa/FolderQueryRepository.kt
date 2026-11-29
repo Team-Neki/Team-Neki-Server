@@ -37,6 +37,7 @@ class FolderQueryRepository(private val queryFactory: JPAQueryFactory) {
             .leftJoin(photoImageFolder).on(photoImageFolder.folderId.eq(folder.id))
             .leftJoin(photoImage).on(
                 photoImage.id.eq(photoImageFolder.photoImageId),
+                photoImage.deletedAt.isNull,
                 photoImage.userId.eq(userId),
             )
             .where(folder.userId.eq(userId))
@@ -63,6 +64,7 @@ class FolderQueryRepository(private val queryFactory: JPAQueryFactory) {
                 .join(latestPhotoFolder).on(latestPhotoFolder.photoImageId.eq(latestPhoto.id))
                 .where(
                     latestPhoto.userId.eq(userId),
+                    latestPhoto.deletedAt.isNull,
                     latestPhotoFolder.folderId.`in`(folderIdsWithPhotos),
                     latestPhoto.id.eq(
                         JPAExpressions
@@ -72,6 +74,7 @@ class FolderQueryRepository(private val queryFactory: JPAQueryFactory) {
                             .where(
                                 maxIdPhotoFolder.folderId.eq(latestPhotoFolder.folderId),
                                 maxIdSubquery.userId.eq(userId),
+                                maxIdSubquery.deletedAt.isNull,
                             ),
                     ),
                 )

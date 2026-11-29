@@ -23,6 +23,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
     fun findOwnedPhotos(userId: Long, offset: Int, limit: Int, sortOrder: SortOrder): List<PhotoImage> =
         queryFactory.selectFrom(photoImage)
             .where(
+                photoImage.deletedAt.isNull,
                 photoImage.userId.eq(userId),
             )
             .orderBy(
@@ -68,7 +69,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
         }
 
         return query
-            .where(photoImage.userId.eq(userId))
+            .where(photoImage.deletedAt.isNull, photoImage.userId.eq(userId))
             .orderBy(
                 when (sortOrder) {
                     SortOrder.ASC -> photoImage.createdAt.asc()
@@ -88,6 +89,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
                 favoritePhoto.id.photoId.eq(photoImage.id),
             )
             .where(
+                photoImage.deletedAt.isNull,
                 photoImage.userId.eq(userId),
             )
             .orderBy(
@@ -107,6 +109,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
             favoritePhoto.id.photoId.eq(photoImage.id),
         )
         .where(
+            photoImage.deletedAt.isNull,
             photoImage.userId.eq(userId),
         )
         .orderBy(favoritePhoto.createdAt.desc())
@@ -130,6 +133,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
             favoritePhoto.id.photoId.eq(photoImage.id),
         )
         .where(
+            photoImage.deletedAt.isNull,
             photoImage.userId.eq(userId),
             photoImage.id.eq(photoId),
         )
@@ -144,6 +148,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
             .innerJoin(photoImageFolder)
             .on(photoImageFolder.photoImageId.eq(photoImage.id))
             .where(
+                photoImage.deletedAt.isNull,
                 photoImage.userId.eq(userId),
                 photoImageFolder.folderId.`in`(folderIds),
             )
@@ -156,7 +161,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
         return queryFactory
             .select(photoImage.mediaId)
             .from(photoImage)
-            .where(photoImage.mediaId.`in`(mediaIds))
+            .where(photoImage.deletedAt.isNull, photoImage.mediaId.`in`(mediaIds))
             .fetch()
             .toSet()
     }
@@ -175,7 +180,7 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
         }
 
         return query
-            .where(photoImage.userId.eq(userId))
+            .where(photoImage.deletedAt.isNull, photoImage.userId.eq(userId))
             .fetchOne() ?: 0L
     }
 
@@ -187,6 +192,6 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
             favoritePhoto.id.userId.eq(photoImage.userId),
             favoritePhoto.id.photoId.eq(photoImage.id),
         )
-        .where(photoImage.userId.eq(userId))
+        .where(photoImage.deletedAt.isNull, photoImage.userId.eq(userId))
         .fetchOne() ?: 0L
 }

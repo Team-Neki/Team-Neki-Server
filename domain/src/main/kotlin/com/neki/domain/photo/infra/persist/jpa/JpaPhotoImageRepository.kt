@@ -11,9 +11,9 @@ import org.springframework.data.jpa.repository.JpaRepository
  */
 interface JpaPhotoImageRepository : JpaRepository<PhotoImage, Long> {
 
-    fun findByUserIdAndId(userId: Long, id: Long): PhotoImage?
+    fun findByUserIdAndIdAndDeletedAtIsNull(userId: Long, id: Long): PhotoImage?
 
-    fun findAllByUserIdAndIdIn(userId: Long, ids: List<Long>): List<PhotoImage>
+    fun findAllByUserIdAndIdInAndDeletedAtIsNull(userId: Long, ids: List<Long>): List<PhotoImage>
 
-    fun existsByUserIdAndId(userId: Long, photoId: Long): Boolean
+    fun existsByUserIdAndIdAndDeletedAtIsNull(userId: Long, photoId: Long): Boolean
 }

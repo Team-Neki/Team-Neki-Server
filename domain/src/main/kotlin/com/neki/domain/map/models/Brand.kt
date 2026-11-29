@@ -7,7 +7,6 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
-import org.hibernate.annotations.SQLRestriction
 import java.time.LocalDateTime
 
 /**
@@ -17,7 +16,6 @@ import java.time.LocalDateTime
  * description    : 포토부스 브랜드 엔티티
  */
 @Entity
-@SQLRestriction("deleted_at IS NULL")
 @Table(name = "TB_BRAND")
 class Brand(
     @Id

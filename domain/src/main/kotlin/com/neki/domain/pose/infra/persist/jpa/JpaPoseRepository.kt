@@ -10,5 +10,9 @@ import org.springframework.data.jpa.repository.JpaRepository
  * description    : post jpa repository
  */
 interface JpaPoseRepository : JpaRepository<Pose, Long> {
-    fun existsByMediaIdIn(mediaIds: Collection<Long>): Boolean
+    fun findByIdAndDeletedAtIsNull(id: Long): Pose?
+
+    fun existsByIdAndDeletedAtIsNull(id: Long): Boolean
+
+    fun existsByMediaIdInAndDeletedAtIsNull(mediaIds: Collection<Long>): Boolean
 }

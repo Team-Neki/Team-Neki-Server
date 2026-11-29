@@ -10,7 +10,6 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.DynamicUpdate
-import org.hibernate.annotations.SQLRestriction
 import java.time.LocalDateTime
 
 /**
@@ -21,7 +20,6 @@ import java.time.LocalDateTime
  */
 @Entity
 @DynamicUpdate
-@SQLRestriction("deleted_at IS NULL")
 @Table(name = "TB_PHOTO_IMAGE")
 class PhotoImage(
     @Id

@@ -25,6 +25,6 @@
 
 ## 삭제와 브랜드 참조
 
-삭제는 `deleted_at`을 채우는 soft delete 이고 `@SQLRestriction("deleted_at IS NULL")`로 목록에서 빠집니다. enrich 도 `deleted_at IS NULL` 행만 실으므로 다음 실행부터 지도·검색에서 빠집니다. 브랜드 삭제 시의 참조 검사(`BrandReferenceRepositoryAdapter`)는 `tb_photo_booth_manual` 에서는 살아있는 행만 참조로 봅니다. 다만 같은 검사가 `tb_photo_booth_enriched`(platform)도 보므로, 수동 지점을 지워도 다음 enrich 전까지는 enriched 행 때문에 브랜드 삭제가 400 `BRAND_IN_USE` 입니다.
+삭제는 `deleted_at`을 채우는 soft delete 이고 조회 쿼리가 `deleted_at IS NULL`을 걸어 목록에서 빠집니다. enrich 도 `deleted_at IS NULL` 행만 실으므로 다음 실행부터 지도·검색에서 빠집니다. 브랜드 삭제 시의 참조 검사(`BrandReferenceRepositoryAdapter`)는 `tb_photo_booth_manual` 에서는 살아있는 행만 참조로 봅니다. 다만 같은 검사가 `tb_photo_booth_enriched`(platform)도 보므로, 수동 지점을 지워도 다음 enrich 전까지는 enriched 행 때문에 브랜드 삭제가 400 `BRAND_IN_USE` 입니다.
 
 같은 브랜드·지점명의 중복 등록은 막지 않습니다. 중복 행은 enrich 에서 서로 다른 `manual-<id>` 지점이 되어 지도에 핀이 두 개 생길 수 있으므로, 등록 전에 목록에서 확인합니다.

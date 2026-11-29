@@ -44,7 +44,9 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
         return queryFactory
             .select(enrichedPhotoBooth.key)
             .from(enrichedPhotoBooth)
-            .join(brand).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.exposeToMap.isTrue)
+            .join(
+                brand,
+            ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
             .where(anyKey(keys))
             .fetch()
             .toSet()

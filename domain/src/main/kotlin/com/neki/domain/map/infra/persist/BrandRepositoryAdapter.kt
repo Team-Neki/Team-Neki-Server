@@ -5,7 +5,6 @@ import com.neki.domain.map.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandRepository
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Repository
 
 /**
@@ -21,15 +20,15 @@ class BrandRepositoryAdapter(
 ) : BrandRepository {
     override fun save(brand: Brand): Brand = jpaRepository.save(brand)
 
-    override fun findById(id: Long): Brand? = jpaRepository.findByIdOrNull(id)
+    override fun findById(id: Long): Brand? = jpaRepository.findByIdAndDeletedAtIsNull(id)
 
-    override fun existsByName(name: String): Boolean = jpaRepository.existsByName(name)
+    override fun existsByName(name: String): Boolean = jpaRepository.existsByNameAndDeletedAtIsNull(name)
 
-    override fun existsByCode(code: String): Boolean = jpaRepository.existsByCode(code)
+    override fun existsByCode(code: String): Boolean = jpaRepository.existsByCodeAndDeletedAtIsNull(code)
 
-    override fun getBrand(code: String): Brand? = jpaRepository.findByCode(code)
+    override fun getBrand(code: String): Brand? = jpaRepository.findByCodeAndDeletedAtIsNull(code)
 
-    override fun findAll(): List<Brand> = jpaRepository.findAllByOrderByIdAsc()
+    override fun findAll(): List<Brand> = jpaRepository.findAllByDeletedAtIsNullOrderByIdAsc()
 
     override fun findVisibleIds(ids: List<Long>?): List<Long> = when {
         ids == null -> jpaRepository.findVisibleIds()

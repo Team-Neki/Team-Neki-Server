@@ -10,7 +10,6 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.DynamicUpdate
-import org.hibernate.annotations.SQLRestriction
 import java.time.LocalDateTime
 
 /**
@@ -22,7 +21,6 @@ import java.time.LocalDateTime
 @Entity
 @DynamicUpdate
 // 어드민이 삭제한 포즈는 앱 목록·상세·랜덤·스크랩 목록 등 모든 엔티티 조회에서 빠진다
-@SQLRestriction("deleted_at IS NULL")
 @Table(name = "TB_POSE")
 class Pose(
     @Id

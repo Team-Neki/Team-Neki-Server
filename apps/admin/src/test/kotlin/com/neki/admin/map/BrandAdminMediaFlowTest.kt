@@ -124,7 +124,7 @@ class BrandAdminMediaFlowTest {
                 ),
         ).andExpect(status().isCreated)
 
-        val saved: Brand? = brandRepository.findByCode("PHOTOGRAY")
+        val saved: Brand? = brandRepository.findByCodeAndDeletedAtIsNull("PHOTOGRAY")
         saved!!.mediaId shouldBe media.id
         saved.exposeToMap shouldBe true
         mediaRepository.findById(media.id!!).get().ownerId shouldBe uploaderId
@@ -376,11 +376,10 @@ class BrandAdminMediaFlowTest {
         mockMvc.perform(adminDelete("/admin/brand/{brandId}", brand.id!!))
             .andExpect(status().isOk)
 
-        // soft delete된 행은 @SQLRestriction 때문에 JPA로는 보이지 않으므로 native SQL로 확인한다
-        val row: Map<String, Any?> =
-            jdbcTemplate.queryForMap("SELECT deleted_at, media_id FROM TB_BRAND WHERE id = ?", brand.id)
-        row["deleted_at"].shouldNotBeNull()
-        row["media_id"] shouldBe SEED_MEDIA_ID
+        // 삭제 필터는 어댑터 쿼리에만 있으므로 JpaRepository.findById 로는 삭제된 행도 읽힌다
+        val deleted: Brand = brandRepository.findById(brand.id!!).get()
+        deleted.deletedAt.shouldNotBeNull()
+        deleted.mediaId shouldBe SEED_MEDIA_ID
     }
 
     companion object {
