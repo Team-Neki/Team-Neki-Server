@@ -20,7 +20,6 @@ fun toUpdateCommand(brandId: Long, request: BrandAdminDto.Request.UpdateBrand): 
     BrandCommand.UpdateBrand(
         brandId,
         request.name,
-        request.code,
         request.mediaId,
         request.supportAndroidQr,
         request.supportIosQr,

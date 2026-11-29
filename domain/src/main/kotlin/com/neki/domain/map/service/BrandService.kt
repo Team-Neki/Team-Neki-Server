@@ -39,17 +39,11 @@ class BrandService(private val brandRepository: BrandRepository) {
         val brand: Brand = brandRepository.findById(command.brandId)
             ?: throw BusinessException(ResultCode.NOT_FOUND)
 
-        // code는 수집 원천 키와 즐겨찾기의 일부라 브랜드 수정으로 변경할 수 없다.
-        if (command.code != null && command.code != brand.code) {
-            throw BusinessException(ResultCode.INVALID_PARAMETER)
-        }
-
         val newName: String? = command.name.takeIf { it != brand.name }
         validateNoDuplicate(newName, null)
 
         brand.updateInfo(
             command.name,
-            command.code,
             command.mediaId,
             command.supportAndroidQr,
             command.supportIosQr,

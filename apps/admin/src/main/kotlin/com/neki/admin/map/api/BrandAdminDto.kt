@@ -41,14 +41,12 @@ object BrandAdminDto {
 
         /**
          * 넘기지 않은 필드는 변경하지 않는다. 하나도 넘기지 않으면 400 이다.
+         * code 는 수집 원천 키라 수정할 수 없어 받지 않는다(보내도 무시).
          */
         data class UpdateBrand(
             @field:Pattern(regexp = ".*\\S.*", message = "name은 공백일 수 없습니다.")
             @field:Size(max = 50, message = "name은 50자 이하여야 합니다.")
             val name: String? = null,
-            @field:Pattern(regexp = ".*\\S.*", message = "code는 공백일 수 없습니다.")
-            @field:Size(max = 30, message = "code는 30자 이하여야 합니다.")
-            val code: String? = null,
             val mediaId: Long? = null,
             val supportAndroidQr: Boolean? = null,
             val supportIosQr: Boolean? = null,
