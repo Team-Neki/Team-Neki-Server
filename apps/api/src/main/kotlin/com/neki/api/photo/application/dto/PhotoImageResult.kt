@@ -14,6 +14,7 @@ object PhotoImageResult {
 
         data class Item(
             val photoId: Long,
+            val mediaId: Long,
             val storageKey: String,
             val favorite: Boolean,
             val contentType: String,
@@ -28,6 +29,7 @@ object PhotoImageResult {
 
     data class GetPhoto(
         val photoId: Long,
+        val mediaId: Long,
         val storageKey: String,
         val favorite: Boolean,
         val contentType: String,

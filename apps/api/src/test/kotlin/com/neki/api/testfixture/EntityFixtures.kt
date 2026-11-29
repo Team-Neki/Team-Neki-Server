@@ -5,6 +5,7 @@ import com.neki.domain.map.models.PhotoBoothLocation
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.ShareLink
 import com.neki.domain.photo.models.FavoritePhoto
 import com.neki.domain.photo.models.Folder
 import com.neki.domain.photo.models.PhotoImage
@@ -14,7 +15,6 @@ import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.models.PoseRelation
 import com.neki.domain.pose.models.ScrapPose
-import com.neki.domain.share.models.ShareLink
 import com.neki.domain.support.models.AppVersion
 import com.neki.domain.support.models.Platform
 import com.neki.domain.support.models.Term
@@ -240,14 +240,14 @@ fun aShareLink(
     id: Long? = null,
     token: String = "a".repeat(43),
     userId: Long = 1L,
-    photoId: Long = 1L,
+    mediaId: Long = 1L,
     expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
     deletedAt: LocalDateTime? = null,
 ): ShareLink = ShareLink(
     id = id,
     token = token,
     userId = userId,
-    photoId = photoId,
+    mediaId = mediaId,
     expiresAt = expiresAt.truncatedTo(ChronoUnit.SECONDS),
     deletedAt = deletedAt,
 )

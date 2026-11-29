@@ -29,6 +29,7 @@ object PhotoImageAssembler {
 
             PhotoImageResult.GetPhotos.Item(
                 photoId = photo.id!!,
+                mediaId = photo.mediaId,
                 storageKey = media.storageKey,
                 favorite = isFavorite,
                 contentType = media.contentType,
@@ -58,6 +59,7 @@ object PhotoImageAssembler {
 
             PhotoImageResult.GetPhotos.Item(
                 photoId = photo.id!!,
+                mediaId = photo.mediaId,
                 storageKey = media.storageKey,
                 favorite = true,
                 contentType = media.contentType,

@@ -23,6 +23,8 @@ object PhotoImageResponse {
         data class Item(
             @field:Schema(description = "사진 ID", example = "1")
             val photoId: Long,
+            @field:Schema(description = "media ID. 공유 링크 발급(POST /api/media/shares)에 보냅니다", example = "10")
+            val mediaId: Long,
             @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")
             val imageUrl: String,
             @field:Schema(description = "즐겨찾기 여부", example = "true")
@@ -44,6 +46,8 @@ object PhotoImageResponse {
     data class GetPhoto(
         @field:Schema(description = "사진 ID", example = "1")
         val photoId: Long,
+        @field:Schema(description = "media ID. 공유 링크 발급(POST /api/media/shares)에 보냅니다", example = "10")
+        val mediaId: Long,
         @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")
         val imageUrl: String,
         @field:Schema(description = "즐겨찾기 여부", example = "true")

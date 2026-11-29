@@ -172,8 +172,8 @@ class RequestMdcFilterTest {
         // Given
         val token = "q3Zb9Yx0vP2mK7tR1sW8nL4cF6hJ5dG0aE2uI9oB3xQ"
         val request = MockHttpServletRequest().apply {
-            requestURI = "/share/$token"
-            servletPath = "/share/$token"
+            requestURI = "/api/media/shares/$token"
+            servletPath = "/api/media/shares/$token"
         }
         val filterChain = TestFilterChain()
 
@@ -181,7 +181,7 @@ class RequestMdcFilterTest {
         filter.doFilter(request, MockHttpServletResponse(), filterChain)
 
         // Then
-        assertThat(filterChain.capturedRequestUri).isEqualTo("/share/{token}")
+        assertThat(filterChain.capturedRequestUri).isEqualTo("/api/media/shares/{token}")
     }
 
     @Test
@@ -190,8 +190,8 @@ class RequestMdcFilterTest {
         // Given
         val token = "q3Zb9Yx0vP2mK7tR1sW8nL4cF6hJ5dG0aE2uI9oB3xQ"
         val request = MockHttpServletRequest().apply {
-            requestURI = "/share/$token/image"
-            servletPath = "/share/$token/image"
+            requestURI = "/api/media/shares/$token/image"
+            servletPath = "/api/media/shares/$token/image"
         }
         val filterChain = TestFilterChain()
 
@@ -199,7 +199,7 @@ class RequestMdcFilterTest {
         filter.doFilter(request, MockHttpServletResponse(), filterChain)
 
         // Then
-        assertThat(filterChain.capturedRequestUri).isEqualTo("/share/{token}/image")
+        assertThat(filterChain.capturedRequestUri).isEqualTo("/api/media/shares/{token}/image")
     }
 
     @Test
@@ -208,8 +208,8 @@ class RequestMdcFilterTest {
         // Given
         val token = "q3Zb9Yx0vP2mK7tR1sW8nL4cF6hJ5dG0aE2uI9oB3xQ"
         val request = MockHttpServletRequest().apply {
-            requestURI = "/%73hare/$token"
-            servletPath = "/share/$token"
+            requestURI = "/api/media/%73hares/$token"
+            servletPath = "/api/media/shares/$token"
         }
         val filterChain = TestFilterChain()
 
@@ -217,8 +217,25 @@ class RequestMdcFilterTest {
         filter.doFilter(request, MockHttpServletResponse(), filterChain)
 
         // Then
-        assertThat(filterChain.capturedRequestUri).isEqualTo("/share/{token}")
+        assertThat(filterChain.capturedRequestUri).isEqualTo("/api/media/shares/{token}")
         assertThat(filterChain.capturedRequestUri).doesNotContain(token)
+    }
+
+    @Test
+    @DisplayName("공유 링크 발급 경로(토큰 없음)는 requestURI 를 그대로 기록한다")
+    fun givenIssueSharePath_whenFilterExecutes_thenKeepsRequestUri() {
+        // Given
+        val request = MockHttpServletRequest().apply {
+            requestURI = "/api/media/shares"
+            servletPath = "/api/media/shares"
+        }
+        val filterChain = TestFilterChain()
+
+        // When
+        filter.doFilter(request, MockHttpServletResponse(), filterChain)
+
+        // Then
+        assertThat(filterChain.capturedRequestUri).isEqualTo("/api/media/shares")
     }
 
     @Test

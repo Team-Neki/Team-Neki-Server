@@ -22,9 +22,9 @@ class RequestMdcFilter : OncePerRequestFilter() {
         const val REQUEST_METHOD = "requestMethod"
         const val CLIENT_IP = "clientIp"
 
-        private const val SHARE_PATH_PREFIX = "/share/"
-        private const val MASKED_SHARE_PATH = "/share/{token}"
-        private val SHARE_TOKEN_SEGMENT = Regex("^/share/[^/]+")
+        private const val SHARE_PATH_PREFIX = "/api/media/shares/"
+        private const val MASKED_SHARE_PATH = "/api/media/shares/{token}"
+        private val SHARE_TOKEN_SEGMENT = Regex("^/api/media/shares/[^/]+")
     }
 
     override fun doFilterInternal(
@@ -54,8 +54,9 @@ class RequestMdcFilter : OncePerRequestFilter() {
     }
 
     /**
-     * 공유 링크 토큰이 로그에 원문으로 남지 않게 /share/{token} 으로 바꾼다.
-     * 인코딩 우회(/%73hare/...)를 막기 위해 디코딩된 servletPath 로 판정한다 (ClientLogLimitFilter 와 같은 방식).
+     * 공유 링크 토큰이 로그에 원문으로 남지 않게 /api/media/shares/{token} 으로 바꾼다.
+     * 발급(POST /api/media/shares)은 토큰 세그먼트가 없어 그대로 남는다.
+     * 인코딩 우회(/api/media/%73hares/...)를 막기 위해 디코딩된 servletPath 로 판정한다 (ClientLogLimitFilter 와 같은 방식).
      * 그 외 요청은 지금처럼 requestURI 를 그대로 기록한다.
      */
     private fun maskSensitiveUri(request: HttpServletRequest): String {

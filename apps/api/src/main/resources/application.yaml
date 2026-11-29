@@ -34,7 +34,7 @@ app:
       - http://127.0.0.1:63342
       - https://dev-yapp-admin.suitestudy.com
       - https://yapp-admin.suitestudy.com/
-  # 사진 공유 링크. 만료 기간, 이미지(/share/{token}) 응답 Cache-Control max-age 상한,
+  # 사진 공유 링크. 만료 기간, 이미지(/api/media/shares/{token}) 응답 Cache-Control max-age 상한,
   # 발급 응답 url 로 내보낼 공유 웹페이지 origin ({web-url}/s/{token}[?{web-url-query}]).
   # 웹은 운영 하나뿐이라 web-url 은 공통이고, 개발 백엔드는 staging/local 에서 web-url-query(env=dev)로 고른다
   share:
