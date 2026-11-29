@@ -5,7 +5,6 @@ import com.neki.domain.map.models.Brand
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDate
@@ -47,7 +46,8 @@ object BrandAdminDto {
             @field:Pattern(regexp = ".*\\S.*", message = "name은 공백일 수 없습니다.")
             @field:Size(max = 50, message = "name은 50자 이하여야 합니다.")
             val name: String? = null,
-            val mediaId: Long? = null,
+            @field:Pattern(regexp = ".*\\S.*", message = "storageKey는 공백일 수 없습니다.")
+            val storageKey: String? = null,
             val supportAndroidQr: Boolean? = null,
             val supportIosQr: Boolean? = null,
             val exposeToMap: Boolean? = null,
@@ -60,8 +60,9 @@ object BrandAdminDto {
             @field:NotBlank(message = "code는 공백일 수 없습니다.")
             @field:Size(max = 30, message = "code는 30자 이하여야 합니다.")
             val code: String,
-            @field:NotNull(message = "mediaId는 필수 입력값입니다.")
-            val mediaId: Long?,
+            // POST /admin/media/upload 가 내려준 storageKey
+            @field:NotBlank(message = "storageKey는 필수 입력값입니다.")
+            val storageKey: String?,
             val supportAndroidQr: Boolean,
             val supportIosQr: Boolean,
             val exposeToMap: Boolean,
@@ -83,7 +84,6 @@ object BrandAdminDto {
                 val id: Long,
                 val name: String,
                 val code: String,
-                val mediaId: Long?,
                 val supportAndroidQr: Boolean,
                 val supportIosQr: Boolean,
                 val exposeToMap: Boolean,
@@ -101,7 +101,6 @@ object BrandAdminDto {
                             it.id!!,
                             it.name,
                             it.code,
-                            it.mediaId,
                             it.supportAndroidQr,
                             it.supportIosQr,
                             it.exposeToMap,

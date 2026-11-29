@@ -1,5 +1,6 @@
 package com.neki.admin.pose.api.dto
 
+import com.neki.admin.pose.application.dto.PoseAdminCommand
 import com.neki.admin.pose.application.dto.PoseAdminResult
 import com.neki.core.domain.vo.Pagination
 import com.neki.domain.pose.dto.PoseCommand
@@ -9,18 +10,15 @@ object PoseAdminConverter {
     fun toQuery(request: PoseAdminDto.Request.GetPoses): PoseQuery.GetAllPoses =
         PoseQuery.GetAllPoses(request.headCount, Pagination(request.page, request.size), request.relation)
 
-    /**
-     * 공동 관리 포즈라 특정 사용자에게 귀속시키지 않는다. 업로더는 TB_MEDIA.owner_id 에 남는다.
-     */
-    fun toCommand(request: PoseAdminDto.Request.UploadPoses): PoseCommand.UploadPoses = PoseCommand.UploadPoses(
-        userId = null,
-        uploads = request.uploads.map {
-            PoseCommand.UploadPoses.Item(it.mediaId!!, it.headCount, it.memo, it.relation, it.sourceKey)
-        },
-    )
+    fun toCommand(request: PoseAdminDto.Request.UploadPoses): PoseAdminCommand.UploadPoses =
+        PoseAdminCommand.UploadPoses(
+            uploads = request.uploads.map {
+                PoseAdminCommand.UploadPoses.Item(it.storageKey!!, it.headCount, it.memo, it.relation, it.sourceKey)
+            },
+        )
 
-    fun toCommand(poseId: Long, request: PoseAdminDto.Request.UpdatePoseMedia): PoseCommand.UpdatePoseMedia =
-        PoseCommand.UpdatePoseMedia(poseId, request.mediaId!!)
+    fun toCommand(poseId: Long, request: PoseAdminDto.Request.UpdatePoseMedia): PoseAdminCommand.UpdatePoseMedia =
+        PoseAdminCommand.UpdatePoseMedia(poseId, request.storageKey!!)
 
     fun toDeleteCommand(poseId: Long): PoseCommand.DeletePose = PoseCommand.DeletePose(poseId)
 
@@ -31,7 +29,6 @@ object PoseAdminConverter {
         poses = result.poses.map {
             PoseAdminDto.Response.GetPoses.PoseInfo(
                 id = it.id,
-                mediaId = it.mediaId,
                 headCount = it.headCount,
                 memo = it.memo,
                 relation = it.relation,

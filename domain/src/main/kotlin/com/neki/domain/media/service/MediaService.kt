@@ -40,6 +40,17 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
         mediaRepository.getActiveMedias(query.ownerId, query.mediaIds)
 
     /**
+     * storageKey -> mediaId. 업로드 확정 전 미디어도 찾는다. 없는 storageKey 가 하나라도 있으면 UPLOAD_FAILED
+     * (mediaId 로 받던 때 없는 id 가 업로드 확정에서 실패하던 것과 같은 결과).
+     */
+    fun getMediaIds(query: MediaQuery.GetMediaIds): Map<String, Long> {
+        val mediaIds: Map<String, Long> = mediaRepository.getMediasByStorageKeys(query.storageKeys.distinct())
+            .associate { it.storageKey to it.id!! }
+        if (!mediaIds.keys.containsAll(query.storageKeys)) throw BusinessException(ResultCode.UPLOAD_FAILED)
+        return mediaIds
+    }
+
+    /**
      * 업로드가 확인된(UPLOADED) 미디어의 mediaId -> storageKey. 그 밖의 mediaId 는 결과에 없다.
      */
     fun getActiveStorageKeys(query: MediaQuery.GetMediaMetadataList): Map<Long, String> =

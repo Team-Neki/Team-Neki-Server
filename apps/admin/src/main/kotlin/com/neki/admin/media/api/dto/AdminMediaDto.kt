@@ -28,7 +28,8 @@ object AdminMediaDto {
     }
 
     data class UploadResponse(val method: String, val expiresAt: Instant, val items: List<Item>) {
-        data class Item(val mediaId: Long, val uploadTicket: String, val contentType: String)
+        // storageKey 는 브랜드·포즈 등록에 그대로 넘기고, 화면은 /file/image/{storageKey} 로 이미지를 띄운다
+        data class Item(val storageKey: String, val uploadTicket: String, val contentType: String)
     }
 }
 
@@ -52,6 +53,6 @@ object AdminMediaConverter {
     fun toResponse(result: AdminMediaResult.UploadTicket): AdminMediaDto.UploadResponse = AdminMediaDto.UploadResponse(
         method = result.method,
         expiresAt = result.expiresAt,
-        items = result.items.map { AdminMediaDto.UploadResponse.Item(it.mediaId, it.uploadUrl, it.contentType) },
+        items = result.items.map { AdminMediaDto.UploadResponse.Item(it.storageKey, it.uploadUrl, it.contentType) },
     )
 }

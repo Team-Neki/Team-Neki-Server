@@ -93,7 +93,8 @@ class AdminAuthE2ETest {
         ).andExpect(status().isOk).andReturn().response
 
         val item = objectMapper.readTree(response.contentAsString)["data"]["items"][0]
-        val saved = media.findById(item["mediaId"].asLong()).orElseThrow()
+        assertThat(item.has("mediaId")).isFalse()
+        val saved = media.findAllByStorageKeyIn(listOf(item["storageKey"].asText())).single()
         assertThat(saved.ownerId).isEqualTo(uploader.id)
         assertThat(saved.adminManaged).isTrue()
         assertThat(saved.mediaType).isEqualTo(MediaType.POSE)

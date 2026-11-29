@@ -1,6 +1,7 @@
 package com.neki.admin.map.application
 
 import com.neki.admin.map.api.BrandAdminDto
+import com.neki.admin.map.application.dto.BrandAdminCommand
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
@@ -47,11 +48,21 @@ class AdminBrandFacade(
     }
 
     @Transactional
-    fun updateBrand(command: BrandCommand.UpdateBrand) {
+    fun updateBrand(command: BrandAdminCommand.UpdateBrand) {
         // 기존 로고는 관리자 업로드 표시(admin_managed)가 없으므로, 로고를 바꿀 때만 새 미디어를 검증한다
         val previousMediaId: Long? = brandService.getBrand(command.brandId).mediaId
-        brandService.updateBrand(command)
-        command.mediaId?.takeIf { it != previousMediaId }?.let {
+        val mediaId: Long? = command.storageKey?.let { mediaIdOf(it) }
+        brandService.updateBrand(
+            BrandCommand.UpdateBrand(
+                command.brandId,
+                command.name,
+                mediaId,
+                command.supportAndroidQr,
+                command.supportIosQr,
+                command.exposeToMap,
+            ),
+        )
+        mediaId?.takeIf { it != previousMediaId }?.let {
             mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(it), MediaType.LOGO))
         }
     }
@@ -66,8 +77,21 @@ class AdminBrandFacade(
     }
 
     @Transactional
-    fun addBrand(command: BrandCommand.AddBrand) {
-        brandService.addBrand(command)
-        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(command.mediaId), MediaType.LOGO))
+    fun addBrand(command: BrandAdminCommand.AddBrand) {
+        val mediaId: Long = mediaIdOf(command.storageKey)
+        brandService.addBrand(
+            BrandCommand.AddBrand(
+                command.name,
+                command.code,
+                mediaId,
+                command.supportAndroidQr,
+                command.supportIosQr,
+                command.exposeToMap,
+            ),
+        )
+        mediaService.confirmAdminUploads(MediaCommand.ConfirmAdminUploads(listOf(mediaId), MediaType.LOGO))
     }
+
+    private fun mediaIdOf(storageKey: String): Long =
+        mediaService.getMediaIds(MediaQuery.GetMediaIds(listOf(storageKey))).getValue(storageKey)
 }
