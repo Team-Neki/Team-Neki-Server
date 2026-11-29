@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController
 
 /**
  * 수집 경로에 없는 지점을 관리자가 직접 등록한다 (TB_PHOTO_BOOTH_MANUAL).
- * 지도·검색에는 다음 Workflow enrich·stores-sync 실행 뒤에 반영되며 저장 즉시 보이지 않는다.
+ * 지도·검색에는 다음 Workflow enrich 실행 뒤에 반영되며 저장 즉시 보이지 않는다.
  */
 @RestController
 @RequestMapping("/admin/photo-booth/manual")
@@ -34,7 +34,7 @@ class ManualPhotoBoothAdminController(private val facade: ManualPhotoBoothAdminF
     @Operation(
         summary = "수동 지점 등록",
         description = """
-            지도·검색 반영은 저장 즉시가 아니라 다음 Workflow enrich·stores-sync 실행 뒤다.
+            지도·검색 반영은 저장 즉시가 아니라 다음 Workflow enrich 실행 뒤다.
             삭제됐거나 없는 brandId 면 400 D-04, 좌표가 한국 범위(경도 124.5~132.0, 위도 33.0~38.6) 밖이면 400 D-01 이다.
         """,
     )

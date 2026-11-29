@@ -25,8 +25,8 @@ class ManualPhotoBoothService(private val manualPhotoBoothRepository: ManualPhot
             size = query.pagination.size,
         )
 
-    fun addManualPhotoBooth(command: ManualPhotoBoothCommand.AddManualPhotoBooth): ManualPhotoBooth {
-        return manualPhotoBoothRepository.save(
+    fun addManualPhotoBooth(command: ManualPhotoBoothCommand.AddManualPhotoBooth): ManualPhotoBooth =
+        manualPhotoBoothRepository.save(
             ManualPhotoBooth(
                 brandId = command.brandId,
                 branchName = command.branchName,
@@ -35,7 +35,6 @@ class ManualPhotoBoothService(private val manualPhotoBoothRepository: ManualPhot
                 location = koreaPoint(command.longitude, command.latitude),
             ),
         )
-    }
 
     fun updateManualPhotoBooth(command: ManualPhotoBoothCommand.UpdateManualPhotoBooth) {
         if (command.hasNoChanges || command.hasPartialCoordinate) {
