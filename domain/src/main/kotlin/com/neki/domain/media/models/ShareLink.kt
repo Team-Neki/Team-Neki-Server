@@ -18,8 +18,8 @@ import java.time.temporal.ChronoUnit
  * author         : darren
  * date           : 2026. 11. 26.
  * description    : 사진(media) 공유 링크. 공유 URL 에는 object key 대신 token 만 노출한다.
- * - token unique 는 partial unique index(V48)로만 건다. 엔티티에 unique = true 를 두지 않는다.
- * - 공유 대상은 storage_key 다(V50). media 테이블을 걷어낼 계획이라 media_id 를 쓰지 않는다.
+ * - token unique 는 partial unique index(V52)로만 건다. 엔티티에 unique = true 를 두지 않는다.
+ * - 공유 대상은 storage_key 다(V52). media 테이블을 걷어낼 계획이라 media_id 를 쓰지 않는다.
  *   사진을 지우면 media 가 DELETED 가 되어 조회 시 410 으로 걸러진다.
  */
 @Entity
