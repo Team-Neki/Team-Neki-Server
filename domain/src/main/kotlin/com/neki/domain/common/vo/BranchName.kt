@@ -1,4 +1,4 @@
-package com.neki.core.domain.vo
+package com.neki.domain.common.vo
 
 /**
  * fileName       : BranchName

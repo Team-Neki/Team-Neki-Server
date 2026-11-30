@@ -10,6 +10,8 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.DynamicUpdate
+import org.hibernate.annotations.SQLRestriction
+import java.time.LocalDateTime
 
 /**
  * fileName       : Pose
@@ -19,6 +21,8 @@ import org.hibernate.annotations.DynamicUpdate
  */
 @Entity
 @DynamicUpdate
+// 어드민이 삭제한 포즈는 앱 목록·상세·랜덤·스크랩 목록 등 모든 엔티티 조회에서 빠진다
+@SQLRestriction("deleted_at IS NULL")
 @Table(name = "TB_POSE")
 class Pose(
     @Id
@@ -44,13 +48,20 @@ class Pose(
     @Enumerated(EnumType.STRING)
     val relation: PoseRelation? = null,
 
-    // 원본 키 (PM pose.csv 의 media_key). 관리자 등록(JSON /admin/upload)에서 선택으로 받으며 DB UNIQUE 라
-    // 같은 키를 다시 등록하면 409 D-18 이다. 보내지 않은 포즈는 null.
+    // 원본 키 (PM pose.csv 의 media_key). 관리자 등록(JSON /admin/upload)에서 선택으로 받으며 살아있는 포즈 사이에서
+    // UNIQUE 라(V50 partial index) 같은 키를 다시 등록하면 409 D-18 이다. 삭제된 포즈의 키는 다시 쓸 수 있다. 보내지 않은 포즈는 null.
     // V46 의 컬럼 COMMENT 는 v2 기준 문구지만 checksum 때문에 마이그레이션은 고치지 않는다
     @Column(name = "source_key", nullable = true, length = 100)
     val sourceKey: String? = null,
+
+    @Column(name = "deleted_at", nullable = true)
+    var deletedAt: LocalDateTime? = null,
 ) : BaseTimeEntity() {
     fun changeMedia(mediaId: Long) {
         this.mediaId = mediaId
+    }
+
+    fun softDelete() {
+        deletedAt = LocalDateTime.now()
     }
 }

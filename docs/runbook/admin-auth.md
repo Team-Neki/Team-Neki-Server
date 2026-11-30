@@ -5,37 +5,42 @@
 ## 로컬 실행
 
 1. API가 사용하는 PostgreSQL을 준비하고 API의 기존 Flyway 배포 경로로 V44까지 적용합니다. V42는 기존 Google 관리 계정을 `ADMIN_SSO`로 옮깁니다. V43은 관리자 업로드 미디어 표시 컬럼을 추가합니다. V44는 계정 식별을 이메일로 바꿔 `oid`를 비우고 `ADMIN_SSO` 이메일 고유 인덱스를 만든 뒤 이전 형식의 admin 세션을 삭제합니다. `apps/admin`은 Flyway validate만 수행하며 미적용 마이그레이션이 있으면 시작하지 않습니다.
-2. Google Console에 Web application 클라이언트를 만들고 redirect URI `http://localhost:8081/api/login/oauth2/code/google`을 등록합니다.
+2. Google Console에 Web application 클라이언트를 만들고 redirect URI `http://localhost:8081/admin/login/oauth2/code/google`을 등록합니다.
 3. 다음 환경변수를 제공하고 admin을 실행합니다. 로컬 DataSource 기본값은 `modules/postgres` 설정을 따릅니다. 다른 개발 DB를 쓸 때는 Spring DataSource 환경변수 세 개를 모두 지정합니다.
 
    ```sh
    export JASYPT_PASSWORD='기존 API 환경의 Jasypt 키'
    export GOOGLE_CLIENT_ID='실제 Google Web client ID'
    export GOOGLE_CLIENT_SECRET='실제 Google client secret'
-   export ADMIN_OAUTH_REDIRECT_URI='http://localhost:8081/api/login/oauth2/code/google'
+   export ADMIN_OAUTH_REDIRECT_URI='http://localhost:8081/admin/login/oauth2/code/google'
    ./gradlew :apps:admin:bootRun
    ```
 
-4. 브라우저에서 `http://localhost:8081/api/oauth2/authorization/google`로 이동합니다. 인증 성공 후 `/api/auth/me` 본문에서 사용자·현재 권한을 확인합니다. 최초 Google 사용자는 ADMIN이 없습니다. 이메일이 같아도 카카오·애플 등 모바일 계정과 합치지 않습니다.
+4. 브라우저에서 `http://localhost:8081/admin/oauth2/authorization/google`로 이동합니다. 인증에 성공하면 어드민 웹 첫 화면인 `/`로 이동합니다. Spring만 띄운 상태에서는 `/`가 403이므로 `/admin/auth/me`를 직접 열어 사용자·현재 권한을 확인합니다. 최초 Google 사용자는 ADMIN이 없습니다. 이메일이 같아도 카카오·애플 등 모바일 계정과 합치지 않습니다.
 
 운영에서는 `prod` 프로파일, HTTPS와 Secret의 실제 DataSource/OAuth 값을 사용합니다. 로컬 이외 프로파일은 Secure 쿠키를 사용합니다. 토큰·세션 쿠키를 로그나 URL에 넣지 않습니다.
 
 ## 프론트 연결 계약
 
-`GET /api/auth/me`의 `data`는 다음 필드를 반환합니다.
+`GET /admin/auth/me`의 `data`는 다음 필드를 반환합니다.
 
 | 필드 | 의미 |
 |---|---|
 | `userId`, `email`, `name` | 현재 소셜 로그인에 연결된 기존 사용자 정보 |
 | `admin` | 현재 DB에 ADMIN 권한이 있는지 |
 
-변경 요청은 세션 쿠키만으로 인증하며 CSRF 토큰은 사용하지 않습니다. 다른 사이트의 변경 요청은 `SameSite=Lax` 세션 쿠키가 막습니다. 세션이 만료되면 다시 로그인합니다. `POST /api/auth/logout`은 세션을 무효화하고 HTTP 200 `BaseResponse`를 반환하며, GET 요청으로는 로그아웃하지 않습니다.
+변경 요청은 세션 쿠키만으로 인증하며 CSRF 토큰은 사용하지 않습니다. 다른 사이트의 변경 요청은 `SameSite=Lax` 세션 쿠키가 막습니다. 세션이 만료되면 다시 로그인합니다. `POST /admin/auth/logout`은 세션을 무효화하고 HTTP 200 `BaseResponse`를 반환하며, GET 요청으로는 로그아웃하지 않습니다.
 
-관리자 이미지는 세션으로 `POST /api/media/upload`에 업로드 티켓을 요청합니다. 항목은 `mediaType`(`LOGO` 또는 `POSE`), `contentType`(`image/jpeg`, `image/png`, `image/webp`)과 선택적 크기 정보로 구성합니다. 반환된 URL에 해당 Content-Type으로 PUT한 뒤 Brand/Pose 등록·수정에 `mediaId`를 전달합니다. `TB_MEDIA.owner_id`는 티켓을 발급한 관리자의 사용자 ID이며, 관리자 경로에서 만든 미디어는 공동 관리 대상으로 표시합니다. 관리 권한이 있는 다른 사용자도 해당 미디어를 Brand/Pose에 연결할 수 있습니다. 일반 사용자 업로드 미디어는 관리자 콘텐츠에 연결할 수 없습니다.
+관리자 이미지는 세션으로 `POST /admin/media/upload`에 업로드 티켓을 요청합니다. 항목은 `mediaType`(`LOGO` 또는 `POSE`), `contentType`과 선택적 크기 정보로 구성합니다. `contentType`은 `image/webp`만 받습니다. 이미지는 서버가 S3 에서 받아 프록시하므로 큰 원본(PNG 등)이 S3 커넥션 풀과 Tomcat 쓰레드를 고갈시킬 수 있어서, 어드민 웹은 항상 WebP 로 변환해 올립니다(그 밖의 형식은 400 `INVALID_PARAMETER`). 반환된 URL에 해당 Content-Type으로 PUT한 뒤 응답의 `storageKey`를 Brand/Pose 등록·수정에 전달합니다. admin API 는 `mediaId`를 주고받지 않습니다. `TB_MEDIA.owner_id`는 티켓을 발급한 관리자의 사용자 ID이며, 관리자 경로에서 만든 미디어는 공동 관리 대상으로 표시합니다. 관리 권한이 있는 다른 사용자도 해당 미디어를 Brand/Pose에 연결할 수 있습니다. 일반 사용자 업로드 미디어는 관리자 콘텐츠에 연결할 수 없습니다.
 
-Next는 로그인 시작·콜백·me·관리 API를 같은 외부 origin으로 중계해야 합니다. 모든 `Set-Cookie`와 상대 `Location` 응답 헤더, 클라이언트가 전송한 Cookie 요청 헤더를 보존하고 서버 fetch가 OAuth 리다이렉트를 자동 추적하지 않게 합니다. 프록시 실제 경로와 성공 후 UI 이동은 Next 연결 시 확정합니다.
+Next는 로그인 시작·콜백·me·관리 API를 같은 외부 origin으로 중계해야 합니다. 모든 `Set-Cookie`와 상대 `Location` 응답 헤더, 클라이언트가 전송한 Cookie 요청 헤더를 보존하고 서버 fetch가 OAuth 리다이렉트를 자동 추적하지 않게 합니다. 로그인에 성공하면 `/`로, 실패하면 `/login?error=<종류>`로 302 이동합니다. 종류는 `login_failed`(OAuth 검증 실패, 미검증 이메일 등)와 `unavailable`(DB 장애)입니다.
 
-redirect URI는 Spring의 `ADMIN_OAUTH_REDIRECT_URI` 설정값이 정본입니다. Spring은 이 값을 Google 인증 요청과 code 교환에 그대로 쓰고, 요청 헤더로 다시 계산하지 않습니다. 따라서 Next가 redirect URI를 만들거나 Spring이 Next 경로를 내려줄 필요는 없습니다. 운영에서는 `https://<어드민 웹 공개 도메인>/api/login/oauth2/code/google`로 설정하고 Google Console에 같은 값을 등록합니다. admin API는 로그인 시작(`/api/oauth2/authorization/google`)과 콜백(`/api/login/oauth2/code/google`)을 포함해 모두 `/api` 아래에 있습니다. Next는 `/api/**` 요청을 prefix를 떼지 않고 Spring의 같은 경로로 모두 중계하며, `/api` 아래에 자체 Route Handler를 두지 않습니다. 로그인 시작과 콜백이 같은 origin을 거쳐야 OAuth state를 담은 `ADMINSESSION` 쿠키가 콜백까지 이어집니다.
+redirect URI는 Spring의 `ADMIN_OAUTH_REDIRECT_URI` 설정값이 정본입니다. Spring은 이 값을 Google 인증 요청과 code 교환에 그대로 쓰고, 요청 헤더로 다시 계산하지 않습니다. 따라서 Next가 redirect URI를 만들거나 Spring이 Next 경로를 내려줄 필요는 없습니다. 운영에서는 `https://<어드민 웹 공개 도메인>/admin/login/oauth2/code/google`로 설정하고 Google Console에 같은 값을 등록합니다. admin API는 로그인 시작(`/admin/oauth2/authorization/google`)과 콜백(`/admin/login/oauth2/code/google`)을 포함해 모두 `/admin` 아래에 있습니다(모니터링과 HTTP route 를 API 와 나누기 위함). Next는 `/admin/**` 요청을 prefix를 떼지 않고 Spring의 같은 경로로 모두 중계하며, `/admin` 아래에 자체 페이지나 Route Handler를 두지 않습니다. 로그인 시작과 콜백이 같은 origin을 거쳐야 OAuth state를 담은 `ADMINSESSION` 쿠키가 콜백까지 이어집니다.
+
+어드민 웹을 Spring 인증에 연결하려면 중계 외에 두 가지가 더 필요합니다. 2026-11-29 기준 어드민 웹은 자체 better-auth 세션으로 화면 접근을 판정하므로 아래가 갖춰지기 전에는 로그인 화면이 반복됩니다.
+
+- `/admin/**` 는 어드민 웹의 인증 판정(`proxy.ts`)에서 제외함. 제외하지 않으면 익명 사용자의 로그인 시작이 Spring 에 닿기 전에 `/login` 으로 돌아감
+- `/` 등 화면 진입 시 세션 판정은 `GET /admin/auth/me` 응답(401 이면 로그인 필요, `admin=false` 면 권한 대기) 기준으로 함
 
 ## 수동 권한 부여
 
@@ -96,6 +101,18 @@ COMMIT;
 5. 미인증 me 401, Google 로그인, DB ADMIN 부여 후 같은 쿠키로 접근, 회수 후 403, POST 로그아웃을 확인합니다. Next UI 연결 전에는 Spring 직접 콜백 개발을 검증하고, 운영 브라우저 접근은 외부 HTTPS 경로 연결 후 확인합니다.
 
 DDL은 API가 소유하며 admin은 테이블을 생성·변경하지 않습니다. 세션을 메모리 저장소로 대체하지 않습니다. 데이터베이스 마이그레이션을 유지한 채 인증 이전의 H2 이미지로 되돌리는 것은 운영 롤백 절차로 사용하지 않습니다.
+
+### 콜백 경로를 바꾸는 배포 (e.g. BACKEND-290 의 `/api` → `/admin`)
+
+콜백 경로가 바뀌면 이미지와 Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 는 항상 짝으로 움직여야 합니다. 둘이 어긋나면 Google 은 옛 콜백으로 돌려보내는데 새 이미지는 그 경로를 기본 거부하므로 로그인이 전부 실패합니다. 파드는 정상 기동하고 probe 도 TCP 라 배포는 성공으로 보입니다.
+
+1. Google Console 의 승인된 redirect URI 에 새 콜백을 추가합니다. 옛 콜백은 남겨 둡니다.
+2. Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 를 새 콜백으로 바꿔 apply 합니다. env 는 파드 재시작 전까지 반영되지 않습니다.
+3. 새 이미지로 admin-api 를 배포합니다. 이미지가 같다면 `kubectl rollout restart deployment/neki-admin-api` 로 재시작합니다.
+4. Google 로그인과 `/admin/auth/me` 를 확인합니다.
+5. 전환을 확인한 뒤 Google Console 에서 옛 콜백을 지웁니다.
+
+롤백할 때도 이미지 태그와 Secret 의 `ADMIN_OAUTH_REDIRECT_URI` 를 함께 옛 값으로 되돌리고 재시작합니다. 그래서 옛 콜백은 전환 확인 전까지 Google Console 에 남겨 둬야 합니다.
 
 ## 테스트
 

@@ -1,6 +1,7 @@
 package com.neki.domain.map.infra.persist
 
 import com.neki.domain.map.dto.BrandQuery
+import com.neki.domain.map.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
 import com.neki.domain.map.models.Brand
 import com.neki.domain.map.repository.BrandRepository
@@ -14,7 +15,10 @@ import org.springframework.stereotype.Repository
  * description    :
  */
 @Repository
-class BrandRepositoryAdapter(private val jpaRepository: JpaBrandRepository) : BrandRepository {
+class BrandRepositoryAdapter(
+    private val jpaRepository: JpaBrandRepository,
+    private val queryRepository: BrandQueryRepository,
+) : BrandRepository {
     override fun save(brand: Brand): Brand = jpaRepository.save(brand)
 
     override fun findById(id: Long): Brand? = jpaRepository.findByIdOrNull(id)
@@ -33,16 +37,11 @@ class BrandRepositoryAdapter(private val jpaRepository: JpaBrandRepository) : Br
         else -> jpaRepository.findVisibleIdsByIdIn(ids)
     }
 
-    // 어드민 목록 조회 전용이라 apps:api 에서는 호출 경로가 없다. 필요해지면 QueryDSL 로 구현한다.
-    override fun findAll(query: BrandQuery.GetBrands): List<Brand> =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun findAll(query: BrandQuery.GetBrands): List<Brand> = queryRepository.findAll(query)
 
-    override fun count(query: BrandQuery.GetBrands): Long =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun count(query: BrandQuery.GetBrands): Long = queryRepository.count(query)
 
-    override fun findByKeyword(query: BrandQuery.SearchBrands): List<Brand> =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun findByKeyword(query: BrandQuery.SearchBrands): List<Brand> = queryRepository.findByKeyword(query)
 
-    override fun countByKeyword(query: BrandQuery.SearchBrands): Long =
-        throw UnsupportedOperationException("어드민 전용 조회다. apps:admin 의 어댑터를 쓴다.")
+    override fun countByKeyword(query: BrandQuery.SearchBrands): Long = queryRepository.countByKeyword(query)
 }

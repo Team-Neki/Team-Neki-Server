@@ -24,9 +24,9 @@ object PoseQuery {
     )
 
     /**
-     * 사용자 컨텍스트 없이 전체 포즈를 조회한다. headCount 는 null 이면 거르지 않는다.
+     * 사용자 컨텍스트 없이 전체 포즈를 조회한다. headCount·relation 은 null 이면 거르지 않는다.
      */
-    data class GetAllPoses(val headCount: HeadCount?, val pagination: Pagination)
+    data class GetAllPoses(val headCount: HeadCount?, val pagination: Pagination, val relation: PoseRelation? = null)
 
     data class GetScrapPoses(val userId: Long, val headCount: HeadCount?, val pagination: Pagination)
 

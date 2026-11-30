@@ -14,6 +14,9 @@ interface MediaRepository {
     fun getMediaForUploadConfirmation(ownerId: Long, ids: List<Long>): List<Media>
     fun getMediaForUploadConfirmation(ids: List<Long>): List<Media>
 
+    // 상태와 무관하게 찾는다 (업로드 확정 전 INITIATED 포함)
+    fun getMediasByStorageKeys(storageKeys: List<String>): List<Media>
+
     fun save(media: Media): Media
     fun saveAll(medias: List<Media>): List<Media>
 
