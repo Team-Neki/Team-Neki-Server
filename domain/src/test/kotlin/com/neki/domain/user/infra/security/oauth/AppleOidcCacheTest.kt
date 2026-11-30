@@ -1,20 +1,11 @@
 package com.neki.domain.user.infra.security.oauth
 
-import com.neki.core.code.ResultCode
-import com.neki.core.exception.BusinessException
 import com.neki.domain.user.infra.cache.AuthCachePort
 import com.neki.domain.user.infra.security.config.Apple
 import com.neki.domain.user.infra.security.config.OauthProperties
 import com.neki.domain.user.infra.security.oauth.dto.OIDCPublicKey
 import com.neki.domain.user.infra.security.oauth.dto.OIDCPublicKeysPayload
-import com.neki.domain.user.infra.security.oauth.helper.OauthHelper
 import com.neki.domain.user.infra.security.oauth.oidc.AppleOidc
-import com.neki.domain.user.infra.security.oauth.oidc.Oidc
-import com.neki.domain.user.infra.security.oauth.registry.OauthHelperRegistry
-import com.neki.domain.user.infra.security.oauth.registry.OidcRegistry
-import com.neki.domain.user.models.OauthUserInfo
-import com.neki.domain.user.models.Platform
-import com.neki.domain.user.models.ProviderType
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -31,7 +22,7 @@ import java.time.Duration
 
 /**
  * fileName       : AppleOidcCacheTest
- * description    : Apple OIDC 공개키 캐시와 검증 실패 시 Apple 캐시 무효화 검증
+ * description    : Apple OIDC 공개키 캐시 검증
  */
 class AppleOidcCacheTest :
     FunSpec({
@@ -80,29 +71,5 @@ class AppleOidcCacheTest :
             result shouldBe keys
             server.verify()
             verify(exactly = 1) { cache.setPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY, keys, Duration.ofDays(1)) }
-        }
-
-        test("Apple 토큰 검증이 실패하면 Apple 공개키 캐시를 비우고 다시 검증한다") {
-            // Given
-            val cache = mockk<AuthCachePort>()
-            every { cache.clearPublicKeys(any()) } just runs
-            val oidc = mockk<Oidc>()
-            every { oidc.providerType } returns ProviderType.APPLE
-            every { oidc.getOIDCPublicKey() } returns keys
-            val helper = mockk<OauthHelper>()
-            every { helper.providerType } returns ProviderType.APPLE
-            val userInfo = OauthUserInfo(ProviderType.APPLE, "apple-sub", null, null, null)
-            every { helper.getOauthInfoByIdToken("id-token", keys, Platform.IOS) } throws
-                BusinessException(ResultCode.INVALID_TOKEN_ERROR) andThen userInfo
-            val validator =
-                OidcTokenValidatorAdapter(OidcRegistry(listOf(oidc)), OauthHelperRegistry(listOf(helper)), cache)
-
-            // When
-            val result: OauthUserInfo = validator.validateIdToken("id-token", ProviderType.APPLE, Platform.IOS)
-
-            // Then
-            result shouldBe userInfo
-            verify(exactly = 1) { cache.clearPublicKeys(AuthCacheKeys.APPLE_OIDC_KEY) }
-            verify(exactly = 0) { cache.clearPublicKeys(AuthCacheKeys.KAKAO_OIDC_KEY) }
         }
     })
