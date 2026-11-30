@@ -32,7 +32,6 @@ object PoseAssembler {
 
             PoseResult.GetPoses.Item(
                 poseId = pose.id!!,
-                mediaId = pose.mediaId,
                 headCount = pose.headCount,
                 storageKey = media.storageKey,
                 scrap = isScraped,

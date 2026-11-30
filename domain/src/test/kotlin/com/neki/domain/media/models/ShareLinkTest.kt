@@ -16,7 +16,8 @@ class ShareLinkTest :
 
         val expiresAt: LocalDateTime = LocalDateTime.of(2026, 12, 3, 12, 0, 0)
 
-        fun link(): ShareLink = ShareLink(token = "t", userId = 1L, mediaId = 2L, expiresAt = expiresAt)
+        fun link(): ShareLink =
+            ShareLink(token = "t", userId = 1L, storageKey = "photo-booth/a.jpg", expiresAt = expiresAt)
 
         test("isExpired - 만료 시각 이전이면 만료가 아니다") {
             link().isExpired(expiresAt.minusNanos(1)) shouldBe false
@@ -47,14 +48,14 @@ class ShareLinkTest :
             val now: LocalDateTime = LocalDateTime.of(2026, 11, 26, 12, 0, 0, 987_654_321)
 
             // When
-            val issued: ShareLink = ShareLink.issue("token", 1L, 2L, now, Duration.ofDays(7))
+            val issued: ShareLink = ShareLink.issue("token", 1L, "photo-booth/a.jpg", now, Duration.ofDays(7))
 
             // Then
             issued.expiresAt shouldBe LocalDateTime.of(2026, 12, 3, 12, 0, 0)
             issued.expiresAt.nano shouldBe 0
             issued.token shouldBe "token"
             issued.userId shouldBe 1L
-            issued.mediaId shouldBe 2L
+            issued.storageKey shouldBe "photo-booth/a.jpg"
             issued.deletedAt shouldBe null
         }
     })

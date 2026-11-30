@@ -17,8 +17,8 @@ class ShareLinkRepositoryAdapter(private val jpaRepository: JpaShareLinkReposito
 
     override fun getByToken(token: String): ShareLink? = jpaRepository.findByToken(token)
 
-    override fun getLatestAlive(userId: Long, mediaId: Long, now: LocalDateTime): ShareLink? =
-        jpaRepository.findFirstByUserIdAndMediaIdAndExpiresAtAfterOrderByExpiresAtDesc(userId, mediaId, now)
+    override fun getLatestAlive(userId: Long, storageKey: String, now: LocalDateTime): ShareLink? =
+        jpaRepository.findFirstByUserIdAndStorageKeyAndExpiresAtAfterOrderByExpiresAtDesc(userId, storageKey, now)
 
     override fun save(shareLink: ShareLink): ShareLink = jpaRepository.save(shareLink)
 }

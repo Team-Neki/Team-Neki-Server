@@ -23,7 +23,6 @@ class GetPhotoUseCase(private val photoService: PhotoService, private val mediaC
 
         return PhotoImageResult.GetPhoto(
             photoId = photo.id!!,
-            mediaId = photo.mediaId,
             storageKey = mediaInfo.storageKey,
             favorite = isFavorite,
             contentType = mediaInfo.contentType,

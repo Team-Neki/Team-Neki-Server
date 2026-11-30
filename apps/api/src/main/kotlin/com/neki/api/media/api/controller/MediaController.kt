@@ -126,7 +126,7 @@ class MediaController(
 
     @Operation(
         summary = "사진 공유 링크 발급",
-        description = """내 사진의 공유 링크를 발급합니다. mediaId 는 사진 목록·상세 응답의 mediaId 입니다.
+        description = """내 사진의 공유 링크를 발급합니다. storageKey 는 사진 목록·상세 응답의 storageKey 입니다.
             링크는 기본 7일 뒤 만료됩니다(설정 app.share.expiration).
             같은 사진에 아직 만료되지 않은 링크가 있으면 같은 토큰을 돌려주고 만료를 지금부터 다시 7일로 연장합니다.
             url 은 공유 웹페이지 주소({app.share.web-url}/s/{token}[?{app.share.web-url-query}], 카톡 전송용)입니다.

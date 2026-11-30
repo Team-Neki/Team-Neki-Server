@@ -20,6 +20,9 @@ class MediaRepositoryAdapter(private val jpaRepository: JpaMediaRepository) : Me
     override fun getActiveMedia(ownerId: Long, id: Long): Media? =
         jpaRepository.findByOwnerIdAndIdAndStatus(ownerId, id, MediaStatus.UPLOADED)
 
+    override fun getActiveMediaByStorageKey(ownerId: Long, storageKey: String): Media? =
+        jpaRepository.findByOwnerIdAndStorageKeyAndStatus(ownerId, storageKey, MediaStatus.UPLOADED)
+
     override fun getActiveMedias(ids: List<Long>): List<Media> =
         jpaRepository.findAllByIdInAndStatus(ids, MediaStatus.UPLOADED)
 

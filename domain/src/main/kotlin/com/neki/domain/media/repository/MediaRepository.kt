@@ -6,6 +6,9 @@ interface MediaRepository {
 
     fun getActiveMedia(id: Long): Media?
     fun getActiveMedia(ownerId: Long, id: Long): Media?
+
+    /** 소유자의 UPLOADED media 를 스토리지 키로 찾는다 (공유 링크용, V50 idx_media_storage_key) */
+    fun getActiveMediaByStorageKey(ownerId: Long, storageKey: String): Media?
     fun getActiveMedias(ids: List<Long>): List<Media>
     fun getActiveMedias(ownerId: Long, ids: List<Long>): List<Media>
     fun getMediaForUploadConfirmation(ownerId: Long, ids: List<Long>): List<Media>

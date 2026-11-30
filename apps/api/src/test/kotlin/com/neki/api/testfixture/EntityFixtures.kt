@@ -212,14 +212,14 @@ fun aShareLink(
     id: Long? = null,
     token: String = "a".repeat(43),
     userId: Long = 1L,
-    mediaId: Long = 1L,
+    storageKey: String = "photo-booth/share-test.jpg",
     expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
     deletedAt: LocalDateTime? = null,
 ): ShareLink = ShareLink(
     id = id,
     token = token,
     userId = userId,
-    mediaId = mediaId,
+    storageKey = storageKey,
     expiresAt = expiresAt.truncatedTo(ChronoUnit.SECONDS),
     deletedAt = deletedAt,
 )

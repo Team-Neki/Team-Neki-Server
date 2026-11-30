@@ -1,8 +1,8 @@
 package com.neki.api.media.api.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
-import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Positive
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
 
 /**
  * fileName       : ShareLinkRequest
@@ -13,9 +13,12 @@ import jakarta.validation.constraints.Positive
 object ShareLinkRequest {
     @Schema(name = "IssueShareLinkRequest")
     data class IssueShareLink(
-        @field:Schema(description = "공유할 사진의 media ID (사진 목록·상세 응답의 mediaId)", example = "1")
-        @field:NotNull(message = "mediaId는 필수 입력값입니다.")
-        @field:Positive(message = "mediaId는 양수여야 합니다.")
-        val mediaId: Long?,
+        @field:Schema(
+            description = "공유할 사진의 스토리지 키 (사진 목록·상세 응답의 storageKey)",
+            example = "photo-booth/0f8c2a4e-1b7d-4c39-9a51-2d6e8f3b7c10.jpg",
+        )
+        @field:NotBlank(message = "storageKey는 필수 입력값입니다.")
+        @field:Size(max = 255, message = "storageKey는 255자 이하여야 합니다.")
+        val storageKey: String?,
     )
 }

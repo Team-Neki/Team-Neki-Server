@@ -15,7 +15,7 @@ interface ShareLinkRepository {
     fun getByToken(token: String): ShareLink?
 
     /** expires_at > now 인 링크 중 만료가 가장 늦은 것 */
-    fun getLatestAlive(userId: Long, mediaId: Long, now: LocalDateTime): ShareLink?
+    fun getLatestAlive(userId: Long, storageKey: String, now: LocalDateTime): ShareLink?
 
     fun save(shareLink: ShareLink): ShareLink
 }

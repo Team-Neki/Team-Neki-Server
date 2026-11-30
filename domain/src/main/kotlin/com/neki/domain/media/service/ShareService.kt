@@ -42,12 +42,12 @@ class ShareService(
 
     /** 본인 소유 UPLOADED 인생네컷이 아니면(없음, 타인 소유, 삭제, 다른 media 타입) NOT_FOUND */
     fun getSharableMedia(command: ShareCommand.IssueShareLink): Media =
-        mediaRepository.getActiveMedia(ownerId = command.userId, id = command.mediaId)
+        mediaRepository.getActiveMediaByStorageKey(ownerId = command.userId, storageKey = command.storageKey)
             ?.takeIf { it.mediaType == MediaType.PHOTO_BOOTH }
             ?: throw BusinessException(ResultCode.NOT_FOUND)
 
     fun findReusableLink(command: ShareCommand.IssueShareLink, now: LocalDateTime): ShareLink? =
-        shareLinkRepository.getLatestAlive(command.userId, command.mediaId, now)
+        shareLinkRepository.getLatestAlive(command.userId, command.storageKey, now)
 
     /** 재사용하는 링크의 만료를 (now + expiration) 으로 다시 잡아 저장한다 */
     fun renewLink(link: ShareLink, now: LocalDateTime, expiration: Duration): ShareLink {
@@ -60,7 +60,7 @@ class ShareService(
             ShareLink.issue(
                 token = tokenGenerator.generate(),
                 userId = command.userId,
-                mediaId = command.mediaId,
+                storageKey = command.storageKey,
                 now = now,
                 validFor = expiration,
             ),
@@ -91,6 +91,6 @@ class ShareService(
 
     /** 링크는 유효하지만 사진이 지워졌거나(media DELETED) media 가 UPLOADED 가 아니면 410 */
     fun getViewableMedia(link: ShareLink): Media =
-        mediaRepository.getActiveMedia(ownerId = link.userId, id = link.mediaId)
+        mediaRepository.getActiveMediaByStorageKey(ownerId = link.userId, storageKey = link.storageKey)
             ?: throw BusinessException(ResultCode.SHARE_EXPIRED)
 }

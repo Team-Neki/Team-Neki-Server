@@ -85,7 +85,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenValidLink_whenView_thenReturnsImageWithHeaders() {
             // given
             val (photo, media) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -116,7 +116,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenValidLink_whenView_thenSecurityCacheHeadersAreNotAdded() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -135,7 +135,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val link: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().plusMinutes(10))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().plusMinutes(10))
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -151,7 +151,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenValidLink_whenView_thenNoObjectKeyExposed() {
             // given
             val (photo, media) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -200,7 +200,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val link: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, deletedAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, deletedAt = LocalDateTime.now().minusMinutes(1))
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -221,7 +221,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val link: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().minusSeconds(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().minusSeconds(1))
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -239,7 +239,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenWithdrawnOwner_whenView_thenGone() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
             withdraw(testUser)
 
             // when
@@ -255,7 +255,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenDeletedPhoto_whenView_thenGone() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
             deletePhotoByApi(accessToken, photo.id!!)
 
             // when
@@ -271,7 +271,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenDeletedMedia_whenView_thenGone() {
             // given
             val media: Media = createMedia(ownerId = testUser.id!!, status = MediaStatus.DELETED)
-            val link: ShareLink = saveShareLink(testUser.id!!, media.id!!)
+            val link: ShareLink = saveShareLink(testUser.id!!, media.storageKey)
 
             // when
             val response: ExtractableResponse<Response> = view(link.token)
@@ -287,7 +287,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val expired: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().minusMinutes(1))
 
             // when
             val unknown: ExtractableResponse<Response> = view(randomToken())
@@ -309,7 +309,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val expired: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().minusMinutes(1))
 
             // when
             val unknown: ExtractableResponse<Response> = view(randomToken(), accept = "image/*")
@@ -325,7 +325,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenImageAccept_whenViewValid_thenOk() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
 
             // when
             val response: ExtractableResponse<Response> = view(link.token, accept = "image/*")
@@ -344,7 +344,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenValidLink_whenHead_thenSameHeadersAsGet() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
             val get: ExtractableResponse<Response> = view(link.token)
 
             // when
@@ -363,7 +363,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenStorageEmpty_whenHead_thenOkWithoutReadingImage() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
             fakeStorage.clearTestData()
 
             // when
@@ -379,7 +379,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenWithdrawnOwner_whenHead_thenGone() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
             withdraw(testUser)
 
             // when
@@ -395,7 +395,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val link: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().minusMinutes(1))
 
             // when
             val head: ExtractableResponse<Response> = head(link.token)
@@ -414,7 +414,7 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
         fun givenNoAuth_whenView_thenOk() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink = saveShareLink(testUser.id!!, photo.mediaId)
+            val link: ShareLink = saveShareLink(testUser.id!!, photo.storageKey)
 
             // when
             val response: ExtractableResponse<Response> =

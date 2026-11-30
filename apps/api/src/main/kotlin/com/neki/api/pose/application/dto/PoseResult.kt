@@ -14,7 +14,6 @@ object PoseResult {
     data class GetPoses(val poses: List<Item>, val hasNext: Boolean, val totalCount: Long) {
         data class Item(
             val poseId: Long,
-            val mediaId: Long,
             val headCount: HeadCount,
             val storageKey: String,
             val scrap: Boolean,
@@ -28,7 +27,6 @@ object PoseResult {
 
     data class GetPose(
         val poseId: Long,
-        val mediaId: Long,
         val headCount: HeadCount,
         val storageKey: String,
         val scrap: Boolean,

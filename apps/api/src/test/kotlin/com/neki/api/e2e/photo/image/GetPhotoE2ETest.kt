@@ -65,7 +65,7 @@ class GetPhotoE2ETest : PhotoImageE2ETestBase() {
                 .statusCode(HttpStatus.OK.value())
                 .body("resultCode", equalTo(ResultCode.SUCCESS.code))
                 .body("data.photoId", equalTo(photo.id!!.toInt()))
-                .body("data.mediaId", equalTo(photo.mediaId.toInt()))
+                .body("data.storageKey", equalTo(media.storageKey))
                 .body("data.imageUrl", startsWith("/file/image/"))
                 .body("data.favorite", equalTo(false))
                 .body("data.contentType", equalTo("image/jpeg"))

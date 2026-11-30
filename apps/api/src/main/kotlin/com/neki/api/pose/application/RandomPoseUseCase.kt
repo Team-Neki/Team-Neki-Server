@@ -25,7 +25,6 @@ class RandomPoseUseCase(
 
         return PoseResult.GetPose(
             poseId = pose.id!!,
-            mediaId = pose.mediaId,
             headCount = pose.headCount,
             storageKey = mediaInfo.storageKey,
             scrap = isScraped,

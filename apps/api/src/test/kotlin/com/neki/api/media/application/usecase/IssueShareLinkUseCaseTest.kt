@@ -32,8 +32,9 @@ class IssueShareLinkUseCaseTest {
             cacheMaxAge = Duration.ofHours(1),
             webUrl = "https://share.example.com",
         )
-    private val command = ShareCommand.IssueShareLink(userId = 1L, mediaId = 2L)
-    private val media = aMedia(id = 2L, ownerId = 1L, mediaType = MediaType.PHOTO_BOOTH)
+    private val command = ShareCommand.IssueShareLink(userId = 1L, storageKey = "photo-booth/a.jpg")
+    private val media =
+        aMedia(id = 2L, storageKey = "photo-booth/a.jpg", ownerId = 1L, mediaType = MediaType.PHOTO_BOOTH)
 
     @BeforeEach
     fun setUp() {
@@ -46,9 +47,19 @@ class IssueShareLinkUseCaseTest {
     fun `살아있는 링크가 있으면 만료를 연장해 재사용한다`() {
         // Given
         val existing =
-            ShareLink(token = "reused", userId = 1L, mediaId = 2L, expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0))
+            ShareLink(
+                token = "reused",
+                userId = 1L,
+                storageKey = "photo-booth/a.jpg",
+                expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0),
+            )
         val renewed =
-            ShareLink(token = "reused", userId = 1L, mediaId = 2L, expiresAt = LocalDateTime.of(2026, 12, 4, 0, 0))
+            ShareLink(
+                token = "reused",
+                userId = 1L,
+                storageKey = "photo-booth/a.jpg",
+                expiresAt = LocalDateTime.of(2026, 12, 4, 0, 0),
+            )
         every { shareService.getSharableMedia(command) } returns media
         every { shareService.findReusableLink(command, any()) } returns existing
         every { shareService.renewLink(existing, any(), Duration.ofDays(3)) } returns renewed
@@ -67,7 +78,12 @@ class IssueShareLinkUseCaseTest {
     fun `살아있는 링크가 없으면 새로 만든다`() {
         // Given
         val created =
-            ShareLink(token = "new", userId = 1L, mediaId = 2L, expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0))
+            ShareLink(
+                token = "new",
+                userId = 1L,
+                storageKey = "photo-booth/a.jpg",
+                expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0),
+            )
         every { shareService.getSharableMedia(command) } returns media
         every { shareService.findReusableLink(command, any()) } returns null
         every { shareService.createLink(command, any(), Duration.ofDays(3)) } returns created

@@ -28,6 +28,8 @@ import java.time.LocalDateTime
  * date           : 2026. 11. 26.
  * description    : ShareService 발급·조회 판정(404/410) 단위 테스트
  */
+private const val STORAGE_KEY = "photo-booth/a.jpg"
+
 class ShareServiceTest :
     FunSpec({
 
@@ -42,11 +44,11 @@ class ShareServiceTest :
         beforeTest { clearMocks(shareLinkRepository, mediaRepository, tokenGenerator) }
 
         fun link(expiresAt: LocalDateTime): ShareLink =
-            ShareLink(token = validToken, userId = 1L, mediaId = 2L, expiresAt = expiresAt)
+            ShareLink(token = validToken, userId = 1L, storageKey = STORAGE_KEY, expiresAt = expiresAt)
 
         fun media(type: MediaType = MediaType.PHOTO_BOOTH): Media = Media(
             id = 2L,
-            storageKey = "photo-booth/a.jpg",
+            storageKey = STORAGE_KEY,
             ownerId = 1L,
             mediaType = type,
             status = MediaStatus.UPLOADED,
@@ -102,9 +104,9 @@ class ShareServiceTest :
             result shouldBeSameInstanceAs alive
         }
 
-        test("getViewableMedia - 링크 소유자의 UPLOADED media 가 없으면(사진 삭제 등) SHARE_EXPIRED") {
+        test("getViewableMedia - 링크 소유자·스토리지 키의 UPLOADED media 가 없으면(사진 삭제 등) SHARE_EXPIRED") {
             // Given
-            every { mediaRepository.getActiveMedia(ownerId = 1L, id = 2L) } returns null
+            every { mediaRepository.getActiveMediaByStorageKey(ownerId = 1L, storageKey = STORAGE_KEY) } returns null
 
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
@@ -118,7 +120,7 @@ class ShareServiceTest :
         test("getViewableMedia - 링크 소유자의 UPLOADED media 를 돌려준다") {
             // Given
             val found: Media = media()
-            every { mediaRepository.getActiveMedia(ownerId = 1L, id = 2L) } returns found
+            every { mediaRepository.getActiveMediaByStorageKey(ownerId = 1L, storageKey = STORAGE_KEY) } returns found
 
             // When
             val result: Media = shareService.getViewableMedia(link(expiresAt = now.plusDays(1)))
@@ -129,11 +131,11 @@ class ShareServiceTest :
 
         test("getSharableMedia - 본인 소유 UPLOADED media 가 없으면 NOT_FOUND") {
             // Given
-            every { mediaRepository.getActiveMedia(ownerId = 1L, id = 2L) } returns null
+            every { mediaRepository.getActiveMediaByStorageKey(ownerId = 1L, storageKey = STORAGE_KEY) } returns null
 
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
-                shareService.getSharableMedia(ShareCommand.IssueShareLink(userId = 1L, mediaId = 2L))
+                shareService.getSharableMedia(ShareCommand.IssueShareLink(userId = 1L, storageKey = STORAGE_KEY))
             }
 
             // Then
@@ -142,11 +144,12 @@ class ShareServiceTest :
 
         test("getSharableMedia - 인생네컷(PHOTO_BOOTH)이 아닌 media 는 NOT_FOUND") {
             // Given
-            every { mediaRepository.getActiveMedia(ownerId = 1L, id = 2L) } returns media(MediaType.USER_PROFILE)
+            every { mediaRepository.getActiveMediaByStorageKey(ownerId = 1L, storageKey = STORAGE_KEY) } returns
+                media(MediaType.USER_PROFILE)
 
             // When
             val ex: BusinessException = shouldThrow<BusinessException> {
-                shareService.getSharableMedia(ShareCommand.IssueShareLink(userId = 1L, mediaId = 2L))
+                shareService.getSharableMedia(ShareCommand.IssueShareLink(userId = 1L, storageKey = STORAGE_KEY))
             }
 
             // Then
@@ -156,10 +159,12 @@ class ShareServiceTest :
         test("getSharableMedia - 본인 소유 UPLOADED 인생네컷이면 돌려준다") {
             // Given
             val found: Media = media()
-            every { mediaRepository.getActiveMedia(ownerId = 1L, id = 2L) } returns found
+            every { mediaRepository.getActiveMediaByStorageKey(ownerId = 1L, storageKey = STORAGE_KEY) } returns found
 
             // When
-            val result: Media = shareService.getSharableMedia(ShareCommand.IssueShareLink(userId = 1L, mediaId = 2L))
+            val result: Media = shareService.getSharableMedia(
+                ShareCommand.IssueShareLink(userId = 1L, storageKey = STORAGE_KEY),
+            )
 
             // Then
             result shouldBeSameInstanceAs found
@@ -174,7 +179,7 @@ class ShareServiceTest :
 
             // When
             val result: ShareLink = shareService.createLink(
-                ShareCommand.IssueShareLink(userId = 1L, mediaId = 2L),
+                ShareCommand.IssueShareLink(userId = 1L, storageKey = STORAGE_KEY),
                 nowWithNanos,
                 Duration.ofDays(7),
             )
@@ -182,17 +187,17 @@ class ShareServiceTest :
             // Then
             result.token shouldBe validToken
             result.userId shouldBe 1L
-            result.mediaId shouldBe 2L
+            result.storageKey shouldBe STORAGE_KEY
             result.expiresAt shouldBe now.plusDays(7)
         }
 
-        test("findReusableLink - userId, mediaId, now 로 살아있는 링크를 찾는다") {
+        test("findReusableLink - userId, storageKey, now 로 살아있는 링크를 찾는다") {
             // Given
             val alive: ShareLink = link(expiresAt = now.plusDays(1))
-            every { shareLinkRepository.getLatestAlive(1L, 2L, now) } returns alive
+            every { shareLinkRepository.getLatestAlive(1L, STORAGE_KEY, now) } returns alive
 
             // When
-            val result: ShareLink? = shareService.findReusableLink(ShareCommand.IssueShareLink(1L, 2L), now)
+            val result: ShareLink? = shareService.findReusableLink(ShareCommand.IssueShareLink(1L, STORAGE_KEY), now)
 
             // Then
             result shouldBeSameInstanceAs alive

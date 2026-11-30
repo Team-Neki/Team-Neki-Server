@@ -54,10 +54,10 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         accessToken = token
     }
 
-    private fun issue(mediaId: Long?, token: String? = accessToken): ExtractableResponse<Response> {
+    private fun issue(storageKey: String?, token: String? = accessToken): ExtractableResponse<Response> {
         val spec: RequestSpecification = RestAssured.given().contentType(ContentType.JSON)
         if (token != null) spec.header("Authorization", "Bearer $token")
-        val body: Map<String, Any?> = if (mediaId == null) emptyMap() else mapOf("mediaId" to mediaId)
+        val body: Map<String, Any?> = if (storageKey == null) emptyMap() else mapOf("storageKey" to storageKey)
         return spec.body(body).`when`().post("/api/media/shares").then().extract()
     }
 
@@ -72,7 +72,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             val (photo, _) = createSharablePhoto(testUser.id!!)
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             response.statusCode() shouldBe HttpStatus.OK.value()
@@ -95,10 +95,10 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         fun givenAlreadyShared_whenIssueAgain_thenReusesToken() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
-            val first: ExtractableResponse<Response> = issue(photo.mediaId)
+            val first: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // when
-            val second: ExtractableResponse<Response> = issue(photo.mediaId)
+            val second: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             second.path<String>("data.token") shouldBe first.path<String>("data.token")
@@ -111,10 +111,10 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val alive: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().plusDays(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().plusDays(1))
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             response.statusCode() shouldBe HttpStatus.OK.value()
@@ -132,10 +132,10 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val expired: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, expiresAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, expiresAt = LocalDateTime.now().minusMinutes(1))
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             response.statusCode() shouldBe HttpStatus.OK.value()
@@ -149,10 +149,10 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val deleted: ShareLink =
-                saveShareLink(testUser.id!!, photo.mediaId, deletedAt = LocalDateTime.now().minusMinutes(1))
+                saveShareLink(testUser.id!!, photo.storageKey, deletedAt = LocalDateTime.now().minusMinutes(1))
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             response.statusCode() shouldBe HttpStatus.OK.value()
@@ -160,20 +160,20 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         }
 
         @Test
-        @DisplayName("앱 흐름: 사진 상세 응답의 mediaId 로 발급한다")
-        fun givenPhotoDetailMediaId_whenIssue_thenOk() {
+        @DisplayName("앱 흐름: 사진 상세 응답의 storageKey 로 발급한다")
+        fun givenPhotoDetailStorageKey_whenIssue_thenOk() {
             // given
             val (photo, _) = createSharablePhoto(testUser.id!!)
             val detail: ExtractableResponse<Response> = RestAssured.given()
                 .header("Authorization", "Bearer $accessToken")
                 .`when`().get("/api/photos/${photo.id}").then().extract()
-            val mediaId: Long = detail.path<Number>("data.mediaId").toLong()
+            val storageKey: String = detail.path("data.storageKey")
 
             // when
-            val response: ExtractableResponse<Response> = issue(mediaId)
+            val response: ExtractableResponse<Response> = issue(storageKey)
 
             // then
-            mediaId shouldBe photo.mediaId
+            storageKey shouldBe photo.storageKey
             response.statusCode() shouldBe HttpStatus.OK.value()
         }
 
@@ -184,7 +184,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             val (photo, media) = createSharablePhoto(testUser.id!!)
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey)
 
             // then
             response.body().asString() shouldNotContain media.storageKey
@@ -204,14 +204,14 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             val (photo, _) = createSharablePhoto(other.id!!)
 
             // when & then
-            issueAndExpect(photo.mediaId, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect(photo.storageKey, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
             shareLinkRepository.count() shouldBe 0L
         }
 
         @Test
         @DisplayName("없는 사진은 400 D-04")
         fun givenMissingPhoto_whenIssue_thenNotFound() {
-            issueAndExpect(999_999L, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect("photo-booth/missing.jpg", HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
         }
 
         @Test
@@ -222,7 +222,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             deletePhotoByApi(accessToken, photo.id!!)
 
             // when & then
-            issueAndExpect(photo.mediaId, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect(photo.storageKey, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
         }
 
         @Test
@@ -236,7 +236,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             )
 
             // when & then
-            issueAndExpect(media.id!!, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect(media.storageKey, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
         }
 
         @Test
@@ -247,7 +247,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             createPhoto(testUser.id!!, media.id!!)
 
             // when & then
-            issueAndExpect(media.id!!, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect(media.storageKey, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
         }
 
         @Test
@@ -258,7 +258,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             createPhoto(testUser.id!!, media.id!!)
 
             // when & then
-            issueAndExpect(media.id!!, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
+            issueAndExpect(media.storageKey, HttpStatus.BAD_REQUEST, ResultCode.NOT_FOUND)
         }
 
         @Test
@@ -268,7 +268,7 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
             val (photo, _) = createSharablePhoto(testUser.id!!)
 
             // when
-            val response: ExtractableResponse<Response> = issue(photo.mediaId, token = null)
+            val response: ExtractableResponse<Response> = issue(photo.storageKey, token = null)
 
             // then
             response.statusCode() shouldBe HttpStatus.FORBIDDEN.value()
@@ -277,22 +277,22 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         }
 
         @Test
-        @DisplayName("mediaId 가 없으면 400 D-01")
-        fun givenMissingMediaId_whenIssue_thenInvalidParameter() {
+        @DisplayName("storageKey 가 없으면 400 D-01")
+        fun givenMissingStorageKey_whenIssue_thenInvalidParameter() {
             issueAndExpect(null, HttpStatus.BAD_REQUEST, ResultCode.INVALID_PARAMETER)
         }
 
         @Test
-        @DisplayName("mediaId 가 음수면 400 D-01")
-        fun givenNegativeMediaId_whenIssue_thenInvalidParameter() {
-            issueAndExpect(-1L, HttpStatus.BAD_REQUEST, ResultCode.INVALID_PARAMETER)
+        @DisplayName("storageKey 가 공백이면 400 D-01")
+        fun givenBlankStorageKey_whenIssue_thenInvalidParameter() {
+            issueAndExpect(" ", HttpStatus.BAD_REQUEST, ResultCode.INVALID_PARAMETER)
         }
 
-        private fun issueAndExpect(mediaId: Long?, status: HttpStatus, resultCode: ResultCode) {
+        private fun issueAndExpect(storageKey: String?, status: HttpStatus, resultCode: ResultCode) {
             val spec: RequestSpecification = RestAssured.given()
                 .header("Authorization", "Bearer $accessToken")
                 .contentType(ContentType.JSON)
-            val body: Map<String, Any?> = if (mediaId == null) emptyMap() else mapOf("mediaId" to mediaId)
+            val body: Map<String, Any?> = if (storageKey == null) emptyMap() else mapOf("storageKey" to storageKey)
             spec.body(body)
                 .`when`()
                 .post("/api/media/shares")

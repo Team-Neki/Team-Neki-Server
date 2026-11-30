@@ -63,7 +63,7 @@ class GetPoseE2ETest : PoseE2ETestBase() {
                 .statusCode(HttpStatus.OK.value())
                 .body("resultCode", equalTo(ResultCode.SUCCESS.code))
                 .body("data.poseId", equalTo(pose.id!!.toInt()))
-                .body("data.mediaId", equalTo(pose.mediaId.toInt()))
+                .body("data.storageKey", equalTo(media.storageKey))
                 .body("data.headCount", equalTo("TWO"))
                 .body("data.imageUrl", startsWith("/file/image/"))
                 .body("data.scrap", equalTo(false))

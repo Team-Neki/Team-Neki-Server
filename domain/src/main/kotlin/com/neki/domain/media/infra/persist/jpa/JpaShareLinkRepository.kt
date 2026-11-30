@@ -14,9 +14,9 @@ interface JpaShareLinkRepository : JpaRepository<ShareLink, Long> {
 
     fun findByToken(token: String): ShareLink?
 
-    fun findFirstByUserIdAndMediaIdAndExpiresAtAfterOrderByExpiresAtDesc(
+    fun findFirstByUserIdAndStorageKeyAndExpiresAtAfterOrderByExpiresAtDesc(
         userId: Long,
-        mediaId: Long,
+        storageKey: String,
         now: LocalDateTime,
     ): ShareLink?
 }

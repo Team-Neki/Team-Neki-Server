@@ -38,7 +38,8 @@ class ViewSharedImageUseCaseTest {
 
     private val cacheMaxAge: Duration = Duration.ofHours(1)
     private val query = ShareQuery.ViewSharedImage(token = "A".repeat(43))
-    private val media: Media = aMedia(id = 2L, ownerId = 1L, mediaType = MediaType.PHOTO_BOOTH)
+    private val media: Media =
+        aMedia(id = 2L, storageKey = "photo-booth/a.jpg", ownerId = 1L, mediaType = MediaType.PHOTO_BOOTH)
     private val binary = SharedImageContent.Binary(byteArrayOf(1, 2, 3), "image/jpeg")
 
     @BeforeEach
@@ -59,7 +60,7 @@ class ViewSharedImageUseCaseTest {
     }
 
     private fun linkOf(expiresAt: LocalDateTime): ShareLink =
-        ShareLink(token = query.token, userId = 1L, mediaId = 2L, expiresAt = expiresAt)
+        ShareLink(token = query.token, userId = 1L, storageKey = "photo-booth/a.jpg", expiresAt = expiresAt)
 
     private fun givenLink(expiresAt: LocalDateTime): ShareLink {
         val link: ShareLink = linkOf(expiresAt)

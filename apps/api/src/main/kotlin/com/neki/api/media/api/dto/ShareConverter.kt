@@ -30,7 +30,7 @@ object ShareConverter {
         fun toIssueShareLinkCommand(
             userId: Long,
             request: ShareLinkRequest.IssueShareLink,
-        ): ShareCommand.IssueShareLink = ShareCommand.IssueShareLink(userId = userId, mediaId = request.mediaId!!)
+        ): ShareCommand.IssueShareLink = ShareCommand.IssueShareLink(userId = userId, storageKey = request.storageKey!!)
 
         fun toViewSharedImageQuery(token: String): ShareQuery.ViewSharedImage =
             ShareQuery.ViewSharedImage(token = token)

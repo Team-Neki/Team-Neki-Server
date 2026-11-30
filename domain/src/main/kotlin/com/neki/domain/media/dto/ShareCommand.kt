@@ -7,5 +7,5 @@ package com.neki.domain.media.dto
  * description    : Share domain command
  */
 object ShareCommand {
-    data class IssueShareLink(val userId: Long, val mediaId: Long)
+    data class IssueShareLink(val userId: Long, val storageKey: String)
 }

@@ -80,14 +80,24 @@ abstract class ShareE2ETestBase : E2ETestBase() {
         return createPhoto(userId = userId, mediaId = media.id!!) to media
     }
 
+    /** 사진의 스토리지 키 (앱은 사진 목록·상세 응답의 storageKey 로 공유한다) */
+    protected val PhotoImage.storageKey: String
+        get() = mediaRepository.findById(mediaId).get().storageKey
+
     protected fun saveShareLink(
         userId: Long,
-        mediaId: Long,
+        storageKey: String,
         expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
         deletedAt: LocalDateTime? = null,
         token: String = randomToken(),
     ): ShareLink = shareLinkRepository.save(
-        aShareLink(token = token, userId = userId, mediaId = mediaId, expiresAt = expiresAt, deletedAt = deletedAt),
+        aShareLink(
+            token = token,
+            userId = userId,
+            storageKey = storageKey,
+            expiresAt = expiresAt,
+            deletedAt = deletedAt,
+        ),
     )
 
     /** 앱과 같은 경로(DELETE /api/photos)로 사진을 지운다. 사진의 media 도 DELETED 가 된다 */
