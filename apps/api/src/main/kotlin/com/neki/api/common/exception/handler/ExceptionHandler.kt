@@ -4,6 +4,7 @@ import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.core.exception.dto.ExceptionMsg
 import com.neki.core.exception.dto.FieldErrorDetail
+import jakarta.servlet.http.HttpServletResponse
 import org.apache.catalina.connector.ClientAbortException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -103,7 +104,14 @@ class ExceptionHandler {
     }
 
     @ExceptionHandler(Exception::class)
-    fun exceptionHandler(ex: Exception): ResponseEntity<ExceptionMsg> {
+    fun exceptionHandler(ex: Exception, response: HttpServletResponse): ResponseEntity<ExceptionMsg>? {
+        // 상태 코드와 헤더가 이미 나간 뒤의 예외(e.g. 이미지 스트림을 보내던 중 S3 본문 읽기 실패)는 응답을 바꿀 수 없다.
+        // 본문을 쓰면 커밋된 응답에 다시 write 하다 2차 예외가 나므로 로그만 남긴다. 클라이언트는 잘린 응답을 받는다
+        if (response.isCommitted) {
+            log.error("[SYSTEM_ERROR] unhandled exception after response was committed", ex)
+            return null
+        }
+
         log.error("[SYSTEM_ERROR] unhandled exception", ex)
 
         val temp = ResponseEntity(
