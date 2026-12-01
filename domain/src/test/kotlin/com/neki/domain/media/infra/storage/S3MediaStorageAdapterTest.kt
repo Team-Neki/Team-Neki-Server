@@ -36,14 +36,17 @@ class S3MediaStorageAdapterTest :
     FunSpec({
 
         lateinit var s3Client: S3Client
+        lateinit var streamS3Client: S3Client
         lateinit var meterRegistry: SimpleMeterRegistry
         lateinit var adapter: S3MediaStorageAdapter
 
         beforeTest {
             s3Client = mockk()
+            streamS3Client = mockk()
             meterRegistry = SimpleMeterRegistry()
             adapter = S3MediaStorageAdapter(
                 s3Client = s3Client,
+                streamS3Client = streamS3Client,
                 s3Presigner = mockk(),
                 props = S3Properties(
                     accessKey = "access",
@@ -67,9 +70,9 @@ class S3MediaStorageAdapterTest :
             timer.count() shouldBe 1
         }
 
-        test("openBinaryByKey 는 S3 스트림을 받지 않고 그대로 넘기며, 응답 헤더까지의 시간을 같은 타이머에 기록한다") {
+        test("openBinaryByKey 는 스트림 전용 클라이언트로 연 S3 스트림을 그대로 넘기고, 응답 헤더까지의 시간을 별도 타이머에 기록한다") {
             val data = byteArrayOf(1, 2, 3)
-            every { s3Client.getObject(any<GetObjectRequest>()) } returns ResponseInputStream(
+            every { streamS3Client.getObject(any<GetObjectRequest>()) } returns ResponseInputStream(
                 GetObjectResponse.builder().contentLength(data.size.toLong()).build(),
                 AbortableInputStream.create(data.inputStream()),
             )
@@ -78,17 +81,19 @@ class S3MediaStorageAdapterTest :
 
             stream.size shouldBe 3L
             stream.content.readBytes() shouldBe data
-            meterRegistry.get("media.storage.fetch").tag("type", "photo-booth").timer().count() shouldBe 1
+            meterRegistry.get("media.storage.open").tag("type", "photo-booth").timer().count() shouldBe 1
+            meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
+            verify(exactly = 0) { s3Client.getObject(any<GetObjectRequest>()) }
         }
 
         test("openBinaryByKey 도 호출 timeout 으로 잘리면 timeout 카운터에 남긴다") {
-            every { s3Client.getObject(any<GetObjectRequest>()) } throws
+            every { streamS3Client.getObject(any<GetObjectRequest>()) } throws
                 ApiCallTimeoutException.builder().message("timeout").build()
 
             shouldThrow<ApiCallTimeoutException> { adapter.openBinaryByKey("photo-booth/1/slow.jpg") }
 
             meterRegistry.get("media.storage.fetch.timeout").tag("type", "photo-booth").counter().count() shouldBe 1.0
-            meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
+            meterRegistry.find("media.storage.open").timer().shouldBeNull()
         }
 
         test("실패한 조회는 기록하지 않는다") {
