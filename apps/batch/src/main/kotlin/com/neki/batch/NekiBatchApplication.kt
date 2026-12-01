@@ -47,13 +47,13 @@ import kotlin.system.exitProcess
 class NekiBatchApplication {
 
     /**
-     * 마이그레이션 소유는 api 다. batch 는 DB 스키마가 자기가 아는 마이그레이션과 맞는지 검증만 하고
+     * 마이그레이션은 apps/migration Job 만 적용한다. batch 는 DB 스키마가 자기가 아는 마이그레이션과 맞는지 검증만 하고
      * flyway_schema_history 에 쓰지 않는다.
      *
      * migrate 를 허용하면 배포 워크플로의 ref 입력으로 올린 브랜치 이미지가 브랜치에만 있는 마이그레이션을
      * 운영 history 에 남기고, 그 뒤 main 에 다른 내용의 같은 버전이 들어오면 api 가 checksum mismatch 로
      * 기동하지 못한다. validate 만 하면 그런 브랜치는 "resolved migration not applied" 로 여기서 멈춘다.
-     * 아직 api 가 적용하지 않은 마이그레이션이 있어도 같은 이유로 멈추므로, batch 는 api 배포 뒤에 올린다.
+     * 아직 적용하지 않은 마이그레이션이 있어도 같은 이유로 멈추므로, batch 는 Deploy Migration 뒤에 올린다.
      */
     @Bean
     fun flywayValidateOnly(): FlywayMigrationStrategy = FlywayMigrationStrategy { it.validate() }

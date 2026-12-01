@@ -1,0 +1,219 @@
+# prod DB 에 Flyway 마이그레이션을 적용한다. staging 은 deploy-migration-staging.yml 이다.
+#
+# 공유 DB 에 migrate 하는 곳은 apps/migration 하나다. api(staging·prod)·admin·batch 는 validate 만 하므로
+# 미적용 마이그레이션이 있으면 새 파드가 기동하지 못한다. 마이그레이션 PR 을 머지하면 이 워크플로를 먼저 돌린다.
+#
+#   마이그레이션 PR 머지 -> Deploy Migration to Staging -> Deploy Migration to Prod -> 그 스키마를 쓰는 앱 배포
+#
+#   dispatch(main) -> preflight (ref, GitOps 토큰, Job 매니페스트 줄) -> build (bootJar, 이미지 push)
+#                  -> deploy (격리된 runner 에서 GitOps 커밋) -> ArgoCD auto-sync 가 새 Job 실행
+#
+# 환경·ref 입력이 없다. 이 파일은 prod 만, main 에서만 실행한다. 브랜치에만 있는 마이그레이션이 운영
+# flyway_schema_history 에 남으면, 나중에 main 에 같은 버전으로 다른 내용이 들어올 때 checksum mismatch 로
+# 모든 앱이 기동하지 못한다.
+#
+# Job 이름에 sha 와 실행 번호를 붙인다. Job 은 template 을 바꿀 수 없으므로 매번 새 이름으로 만들고,
+# 이전 Job 은 ArgoCD 가 prune 한다. 같은 커밋을 다시 실행해도 새 Job 이 생긴다 (적용할 게 없으면 no-op).
+# 이 워크플로는 GitOps 커밋까지만 본다. Job 결과는 ArgoCD(neki-prod) 나 Loki 에서 확인한다.
+#
+# 사전 준비 (Team-Neki-GitOps)
+# - overlays/prod/migration-job.yaml 과 kustomization resources 항목
+# - 첫 push 뒤 GHCR 패키지 neki-migration 을 public 으로 전환 (클러스터에 pull secret 이 없다)
+name: Deploy Migration to Prod
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-migration-prod
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/team-neki/neki-migration
+  GITOPS_REPO: Team-Neki/Team-Neki-GitOps
+  GITOPS_PATH: overlays/prod/migration-job.yaml
+  NAME_LINE: '^  name: neki-migration-[a-z0-9-]+$'
+  IMAGE_LINE: '^[[:space:]]+image: ghcr[.]io/team-neki/neki-migration:[^[:space:]]+$'
+
+jobs:
+  preflight:
+    name: Validate deployment prerequisites
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check ref
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main" || {
+            echo "::error::prod 마이그레이션은 main 에서만 실행한다 (현재 ${GITHUB_REF_NAME}). 브랜치 확인은 staging 에서 한다."
+            exit 1
+          }
+
+      - name: Check GitOps token
+        env:
+          GITOPS_PAT: ${{ secrets.GITOPS_PAT }}
+        run: |
+          test -n "$GITOPS_PAT" || {
+            echo "::error::GITOPS_PAT 가 이 저장소에서 보이지 않는다. Team-Neki 조직 secret 을 이 저장소에 열어야 한다."
+            exit 1
+          }
+
+      - name: Checkout GitOps Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.GITOPS_REPO }}
+          token: ${{ secrets.GITOPS_PAT }}
+          path: gitops
+          persist-credentials: false
+
+      - name: Check Job manifest lines
+        working-directory: gitops
+        run: |
+          test -f "$GITOPS_PATH" || { echo "::error::$GITOPS_PATH 가 없다. 사전 준비는 이 파일 머리의 주석 참고."; exit 1; }
+          test "$(grep -cE "$NAME_LINE" "$GITOPS_PATH" || true)" = 1 || { echo "::error::$GITOPS_PATH 에 Job 이름 줄이 정확히 하나 있어야 한다."; exit 1; }
+          test "$(grep -cE "$IMAGE_LINE" "$GITOPS_PATH" || true)" = 1 || { echo "::error::$GITOPS_PATH 에 이미지 줄이 정확히 하나 있어야 한다."; exit 1; }
+
+  build:
+    name: Build and push migration image
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.tag.outputs.sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          java-version: 21
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build migration bootJar
+        run: ./gradlew :apps:migration:bootJar --no-daemon -x test
+
+      - name: Resolve image tag
+        id: tag
+        run: |
+          VERSION=$(./gradlew properties --no-daemon --console=plain -q | grep "^version:" | awk '{print $2}')
+          SHA=$(git rev-parse --short=7 HEAD)
+          echo "tag=${VERSION}-${SHA}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: .
+          push: true
+          build-args: |
+            APP_MODULE=migration
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.IMAGE }}:prod
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Update GitOps in an isolated workspace
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GitOps Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.GITOPS_REPO }}
+          token: ${{ secrets.GITOPS_PAT }}
+          path: gitops
+          persist-credentials: true
+
+      # ============================================================
+      # GitOps: Job 이름·이미지를 바꾼다. ArgoCD 가 새 Job 을 만들고 이전 Job 을 prune 한다.
+      # suspend: true 는 GitOps 에 처음 넣을 때의 자리표시라 여기서 풀어 준다.
+      # ============================================================
+      - name: Update Job in GitOps repo
+        working-directory: gitops
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          printf '%s' "$TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{7}$' || { echo "::error::잘못된 이미지 태그"; exit 1; }
+          test "$(grep -cE "$NAME_LINE" "$GITOPS_PATH" || true)" = 1 || { echo "::error::Job 이름 줄이 바뀌었다."; exit 1; }
+          test "$(grep -cE "$IMAGE_LINE" "$GITOPS_PATH" || true)" = 1 || { echo "::error::이미지 줄이 바뀌었다."; exit 1; }
+
+          JOB_NAME="neki-migration-${SHA}-${GITHUB_RUN_NUMBER}"
+          sed -i -E \
+            -e "s#^  name: neki-migration-[a-z0-9-]+\$#  name: ${JOB_NAME}#" \
+            -e "s#^([[:space:]]+image: )ghcr[.]io/team-neki/neki-migration:[^[:space:]]+\$#\1${IMAGE}:${TAG}#" \
+            -e "s#^  suspend: true\$#  suspend: false#" \
+            "$GITOPS_PATH"
+          grep -qxF "  name: ${JOB_NAME}" "$GITOPS_PATH"
+          grep -qF "image: ${IMAGE}:${TAG}" "$GITOPS_PATH"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(prod): run neki-migration ${TAG} (${JOB_NAME})"
+          # 다른 레포의 CI 도 같은 GitOps 레포에 커밋하므로 push 직전에 rebase 한다
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+  notify:
+    name: Notify deployment result
+    needs: [preflight, build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Discord notification
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_PROD_URL }}
+          STATUS: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || needs.deploy.result }}
+          TAG: ${{ needs.build.outputs.tag }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_WEBHOOK_PROD_URL 이 없어 알림을 건너뛴다"
+            exit 0
+          fi
+          if [ "$STATUS" = "success" ]; then
+            TITLE="Prod 마이그레이션 Job 배포"
+            DESC="GitOps 갱신됨. ArgoCD neki-prod 에서 Job 성공을 확인한 뒤 앱을 배포한다"
+            COLOR=5763719
+          else
+            TITLE="Prod 마이그레이션 배포 실패 ($STATUS)"
+            DESC="사전 검사, 빌드, GitOps 갱신 중 오류. 실행 로그를 확인한다"
+            COLOR=15158332
+          fi
+          payload=$(jq -n \
+            --arg title "$TITLE" --arg desc "$DESC" --argjson color "$COLOR" \
+            --arg tag "${TAG:-?}" --arg actor "$ACTOR" --arg url "$RUN_URL" \
+            '{embeds: [{title: $title, description: $desc, color: $color,
+              fields: [{name: "태그", value: $tag, inline: true},
+                       {name: "작성자", value: $actor, inline: true},
+                       {name: "실행 로그", value: $url}],
+              timestamp: (now | todate)}]}')
+          curl -sS --fail-with-body -H "Content-Type: application/json" -d "$payload" "$WEBHOOK" \
+            || echo "::warning::Discord 알림 전송 실패 (배포 결과와는 무관)"

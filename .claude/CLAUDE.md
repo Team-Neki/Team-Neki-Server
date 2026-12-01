@@ -91,6 +91,7 @@ command):
 | Run `spotlessApply` before commit            | Code style consistency                                                                           |
 | Delete dependent entities first              | Prevents orphan records and FK violations                                                        |
 | Add Flyway migration when changing DB schema | 컬럼 추가를 포함해 `@Column` length, type, constraint 변경 시 `modules/postgres/src/main/resources/db/migration/` 에 다음 버전의 SQL 파일 추가 필수 |
+| 마이그레이션 PR은 앱 코드와 분리하고 머지 직후 Deploy Migration 실행 | staging·prod의 migrate는 `apps/migration` Job만 한다(`deploy-migration-{staging,prod}.yml`, 수동). api·admin·batch는 validate만 해서 미적용 마이그레이션이 있으면 새 파드가 뜨지 않는다. 순서: 마이그레이션 PR 머지 → Deploy Migration (staging → prod) → 그 스키마를 쓰는 앱 PR 머지·배포. 실행을 미루면 그사이 main에 머지된 다른 api 변경도 배포되지 않는다 |
 | DB 컬럼명은 snake_case                        | `@Column(name = "support_android_qr")` 처럼 name을 명시. 카멜케이스 컬럼명 금지 (PR #313 리뷰)          |
 | Soft delete는 `deleted_at` + `@SQLRestriction` | boolean 플래그 대신 `deleted_at TIMESTAMP NULL` 컬럼과 `@SQLRestriction("deleted_at IS NULL")` 사용. PhotoImage 참조 (PR #313 리뷰) |
 | Soft delete 엔티티의 unique는 partial index    | 테이블 전체 unique는 삭제된 행이 값을 영구 점유. `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`로 걸고 `@Column(unique = true)`는 제거 (PR #313 리뷰) |
