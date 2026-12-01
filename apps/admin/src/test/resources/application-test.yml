@@ -39,7 +39,6 @@ spring:
 server:
   servlet:
     session:
-      timeout: 24h
       cookie:
         name: ADMINSESSION
         http-only: true
