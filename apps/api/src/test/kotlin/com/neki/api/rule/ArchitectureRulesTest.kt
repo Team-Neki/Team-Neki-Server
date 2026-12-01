@@ -28,6 +28,9 @@ class ArchitectureRulesTest {
             "support",
             "notification",
             "search",
+            // apps/admin 전용 도메인. apps/api 계층이 없어 격리 대상에서는 빠지고 domain 모듈 규칙만 받는다
+            "dictionary",
+            "publication",
         )
 
         /** 격리 검증 대상 도메인 (user는 알려진 예외로 제외) */
