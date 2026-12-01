@@ -5,6 +5,7 @@ import com.neki.domain.media.dto.MediaQuery
 import com.neki.domain.media.external.DistributedLock
 import com.neki.domain.media.external.MediaBinaryCache
 import com.neki.domain.media.external.MediaStorage
+import com.neki.domain.media.models.StoredObjectStream
 import com.neki.domain.media.service.MediaBinaryService
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -42,14 +43,17 @@ class GetImageByKeyUseCaseTest {
         // Given: photo-booth는 cacheTtl=null 이므로 isCacheable=false
         val objectKey = "photo-booth/image.jpg"
 
-        every { mediaStorage.fetchBinaryByKey(objectKey) } returns imageData
+        every { mediaStorage.openBinaryByKey(objectKey) } returns
+            StoredObjectStream(imageData.size.toLong(), imageData.inputStream())
 
         // When
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
-        // Then
-        result.binaryData shouldBe imageData
+        // Then: 원본을 바이트로 받지 않고 스토리지 스트림을 그대로 넘긴다
+        result.binary.size shouldBe imageData.size.toLong()
+        result.binary.content.readBytes() shouldBe imageData
         result.contentType shouldBe "image/jpeg"
+        verify(exactly = 0) { mediaStorage.fetchBinaryByKey(any()) }
         verify(exactly = 0) { cache.get(any()) }
         verify(exactly = 0) { distributedLock.executeWithLock<Any>(any(), any()) }
     }
@@ -66,7 +70,7 @@ class GetImageByKeyUseCaseTest {
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
         // Then
-        result.binaryData shouldBe imageData
+        result.binary.content.readBytes() shouldBe imageData
         result.contentType shouldBe "image/jpeg"
         verify(exactly = 0) { mediaStorage.fetchBinaryByKey(any()) }
         verify(exactly = 0) { distributedLock.executeWithLock<Any>(any(), any()) }
@@ -92,7 +96,7 @@ class GetImageByKeyUseCaseTest {
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
         // Then
-        result.binaryData shouldBe imageData
+        result.binary.content.readBytes() shouldBe imageData
         verify(exactly = 1) { mediaStorage.fetchBinaryByKey(objectKey) }
         verify(exactly = 1) { cache.put(objectKey, imageData, any<Duration>()) }
     }
@@ -112,7 +116,7 @@ class GetImageByKeyUseCaseTest {
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
         // Then
-        result.binaryData shouldBe imageData
+        result.binary.content.readBytes() shouldBe imageData
         verify(exactly = 0) { mediaStorage.fetchBinaryByKey(any()) }
     }
 
@@ -132,7 +136,7 @@ class GetImageByKeyUseCaseTest {
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
         // Then: 캐시를 채우지는 않고 S3 결과를 그대로 반환
-        result.binaryData shouldBe imageData
+        result.binary.content.readBytes() shouldBe imageData
         verify(exactly = 1) { mediaStorage.fetchBinaryByKey(objectKey) }
         verify(exactly = 0) { cache.put(any(), any(), any<Duration>()) }
     }
@@ -174,7 +178,7 @@ class GetImageByKeyUseCaseTest {
         val result = useCase.execute(MediaQuery.GetImageByKey(objectKey = objectKey))
 
         // Then
-        result.binaryData shouldBe imageData
+        result.binary.content.readBytes() shouldBe imageData
         verify(exactly = 0) { mediaStorage.fetchBinaryByKey(any()) }
         verify(exactly = 0) { cache.put(any(), any(), any<Duration>()) }
     }

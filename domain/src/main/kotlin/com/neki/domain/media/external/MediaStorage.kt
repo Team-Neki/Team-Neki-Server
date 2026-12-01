@@ -3,6 +3,7 @@ package com.neki.domain.media.external
 import com.neki.domain.media.models.MediaRef
 import com.neki.domain.media.models.MediaStorageUploadTicket
 import com.neki.domain.media.models.StoredObject
+import com.neki.domain.media.models.StoredObjectStream
 
 interface MediaStorage {
 
@@ -11,6 +12,9 @@ interface MediaStorage {
     fun findByKey(key: String): String
 
     fun fetchBinaryByKey(key: String): ByteArray
+
+    // 객체를 heap 에 받지 않고 스트림으로 연다. 받은 쪽이 스트림을 닫아야 한다
+    fun openBinaryByKey(key: String): StoredObjectStream
 
     fun findAll(prefix: String): List<MediaRef>
 

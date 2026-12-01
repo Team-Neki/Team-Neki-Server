@@ -2,6 +2,7 @@ package com.neki.domain.media.infra.storage
 
 import com.neki.config.aws.S3Properties
 import com.neki.domain.media.infra.storage.s3.S3MediaStorageAdapter
+import com.neki.domain.media.models.StoredObjectStream
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -13,7 +14,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import software.amazon.awssdk.core.ResponseBytes
+import software.amazon.awssdk.core.ResponseInputStream
 import software.amazon.awssdk.core.exception.ApiCallTimeoutException
+import software.amazon.awssdk.http.AbortableInputStream
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
@@ -62,6 +65,30 @@ class S3MediaStorageAdapterTest :
 
             val timer: Timer = meterRegistry.get("media.storage.fetch").tag("type", "photo-booth").timer()
             timer.count() shouldBe 1
+        }
+
+        test("openBinaryByKey 는 S3 스트림을 받지 않고 그대로 넘기며, 응답 헤더까지의 시간을 같은 타이머에 기록한다") {
+            val data = byteArrayOf(1, 2, 3)
+            every { s3Client.getObject(any<GetObjectRequest>()) } returns ResponseInputStream(
+                GetObjectResponse.builder().contentLength(data.size.toLong()).build(),
+                AbortableInputStream.create(data.inputStream()),
+            )
+
+            val stream: StoredObjectStream = adapter.openBinaryByKey("photo-booth/1/a.jpg")
+
+            stream.size shouldBe 3L
+            stream.content.readBytes() shouldBe data
+            meterRegistry.get("media.storage.fetch").tag("type", "photo-booth").timer().count() shouldBe 1
+        }
+
+        test("openBinaryByKey 도 호출 timeout 으로 잘리면 timeout 카운터에 남긴다") {
+            every { s3Client.getObject(any<GetObjectRequest>()) } throws
+                ApiCallTimeoutException.builder().message("timeout").build()
+
+            shouldThrow<ApiCallTimeoutException> { adapter.openBinaryByKey("photo-booth/1/slow.jpg") }
+
+            meterRegistry.get("media.storage.fetch.timeout").tag("type", "photo-booth").counter().count() shouldBe 1.0
+            meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
         }
 
         test("실패한 조회는 기록하지 않는다") {
