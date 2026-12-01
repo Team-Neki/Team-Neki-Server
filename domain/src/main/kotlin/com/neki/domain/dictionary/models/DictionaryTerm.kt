@@ -13,7 +13,7 @@ import jakarta.persistence.UniqueConstraint
 import java.time.LocalDateTime
 
 /**
- * 사전 용어 (V54). 키워드와 그 변형어(동의어·오타·축약어)를 한 테이블에 둔다. 변형어는 keywordId 로 키워드 행을 가리킨다.
+ * 사전 용어 (V52). 키워드와 그 변형어(동의어·오타·축약어)를 한 테이블에 둔다. 변형어는 keywordId 로 키워드 행을 가리킨다.
  * 카테고리 안에서 모든 용어는 글자 그대로 UNIQUE 다. 엔티티에도 적어 H2 테스트 스키마에 같은 제약을 만든다.
  */
 @Entity

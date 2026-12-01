@@ -20,7 +20,7 @@
 - `PublicationStorage` : `S3PublicationStorageAdapter`(`!test`)가 `aws.s3.bucket`에 쓰고, 테스트는 `FakePublicationStorageConfig`의 메모리 저장소를 씀. `S3Client`는 `:modules:aws`의 `S3MediaStorageConfig` 것을 함께 씀(별도 timeout 설정 없음)
 - 생성자 이메일(`createdBy`, `actor`) : `AdminAccountService.findActiveAdminAccount`로 id 마다 조회함. 관리자 수가 적어 일괄 조회를 두지 않음
 
-## 테이블 (V54)
+## 테이블 (V52)
 
 | 테이블 | 역할 | 주요 제약 |
 | --- | --- | --- |
@@ -160,8 +160,9 @@ sequenceDiagram
 
 ## 배포 순서
 
-- Flyway 는 apps/api 만 적용하고 admin-api·batch 는 `validate`만 함. **V54 를 적용하려면 apps/api 를 먼저 배포한 뒤 admin-api 를 배포해야 함.** 순서가 바뀌면 admin-api 가 기동하지 않음
-- `out-of-order: false`라 V52·V53 을 쓰는 열린 PR 이 V54 보다 늦게 배포되면 그 마이그레이션이 적용되지 않고 api 가 기동하지 못함. 두 PR 을 먼저 배포하거나 번호를 다시 매겨야 함
+- Flyway 는 apps/api 만 적용하고 admin-api·batch 는 `validate`만 함. **V52 를 적용하려면 apps/api 를 먼저 배포한 뒤 admin-api 를 배포해야 함.** 순서가 바뀌면 admin-api 가 기동하지 않음
+- `out-of-order: false`라 이 PR 이 main 의 다음 버전(V52)을 먼저 가져감. 같은 V52 를 쓰던 공유 링크 PR(#378·#398)은 이 PR 뒤 번호로 다시 매겨야 함
+- staging DB 에는 공유 링크의 V52(`TB_SHARE_LINK`)가 이미 적용돼 있음. 이 PR 을 staging 에 올리기 전에 그 V52 이력 행과 테이블을 지워야 V52 checksum 검증을 통과함
 - S3 쓰기는 기존 `aws.s3` 자격 증명과 버킷을 그대로 씀. IAM 정책이 prefix 단위로 제한되어 있으면 `search/dictionary/*`의 `PutObject`·`GetObject`(HEAD) 권한을 추가해야 함
 - 스케줄은 기본으로 꺼져 있음(`schedule_enabled = false`). 첫 버전을 발행한 뒤 필요하면 켬
 

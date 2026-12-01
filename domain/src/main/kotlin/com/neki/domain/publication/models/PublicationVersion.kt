@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.HexFormat
 
 /**
- * 발행 본문의 불변 스냅샷 (V54). 만든 뒤에는 마지막 업로드 키(s3Key) 말고 바뀌지 않는다.
+ * 발행 본문의 불변 스냅샷 (V52). 만든 뒤에는 마지막 업로드 키(s3Key) 말고 바뀌지 않는다.
  * ponytail: 목록 조회도 content 를 함께 읽는다. 본문이 MB 단위로 커지면 content 를 뺀 projection 으로 바꾼다.
  */
 @Entity

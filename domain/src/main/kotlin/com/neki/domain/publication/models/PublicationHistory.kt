@@ -14,7 +14,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.LocalDateTime
 
 /**
- * 업로드 시도 이력 (V54). 성공·실패 모두 남기며 수정하지 않는다.
+ * 업로드 시도 이력 (V52). 성공·실패 모두 남기며 수정하지 않는다.
  */
 @Entity
 @Table(name = "TB_PUBLICATION_HISTORY")

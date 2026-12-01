@@ -92,7 +92,7 @@ class PublicationAdminE2ETest {
             "TB_DICTIONARY_TERM",
             "TB_DICTIONARY_CATEGORY",
         ).forEach { jdbcTemplate.update("DELETE FROM $it") }
-        // 운영은 V54 가 넣는 행이다. H2 테스트 스키마는 엔티티로 만들어 직접 넣는다
+        // 운영은 V52 가 넣는 행이다. H2 테스트 스키마는 엔티티로 만들어 직접 넣는다
         publicationRepository.save(Publication(PublicationFeature.DICTIONARY, "search/dictionary", false, 60))
         storage.clear()
         admin = AdminTestSession.createUser(userRepository, RoleType.ADMIN.role)

@@ -101,8 +101,8 @@ class AdminProductionSchemaTest {
     }
 
     @Test
-    @DisplayName("V54 는 사전 기본 카테고리를 순서대로 넣고 DICTIONARY 발행 설정을 스케줄 꺼짐으로 넣는다")
-    fun givenV54_whenMigrated_thenDictionarySeeded() {
+    @DisplayName("V52 는 사전 기본 카테고리를 순서대로 넣고 DICTIONARY 발행 설정을 스케줄 꺼짐으로 넣는다")
+    fun givenV52_whenMigrated_thenDictionarySeeded() {
         assertThat(jdbcTemplate.queryForList("SELECT name FROM tb_dictionary_category ORDER BY id", String::class.java))
             .startsWith("브랜드", "지점명", "지하철")
         val publication: Map<String, Any?> = jdbcTemplate.queryForMap(

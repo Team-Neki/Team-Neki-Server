@@ -10,7 +10,7 @@ import jakarta.persistence.Table
 import java.time.LocalDateTime
 
 /**
- * 기능별 발행 설정과 활성 버전 (V54). 활성 버전은 S3 매니페스트 없이 이 행이 가리킨다. 행은 마이그레이션이 넣는다.
+ * 기능별 발행 설정과 활성 버전 (V52). 활성 버전은 S3 매니페스트 없이 이 행이 가리킨다. 행은 마이그레이션이 넣는다.
  */
 @Entity
 @Table(name = "TB_PUBLICATION")
