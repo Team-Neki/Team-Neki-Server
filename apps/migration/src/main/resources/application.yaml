@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: neki-migration
+  profiles:
+    active: local
+  config:
+    import:
+      - classpath:application-postgres.yaml
+      - classpath:application-jasypt.yaml
