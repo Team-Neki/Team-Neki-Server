@@ -1,6 +1,7 @@
 package com.neki.domain.map.repository
 
 import com.neki.domain.map.dto.MapQuery
+import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothView
@@ -36,6 +37,9 @@ interface PhotoBoothRepository {
 
     fun count(query: MapQuery.GetPhotoBooths): Long
 
-    /** manualPhotoBoothIds 중 지금 세대에 관리자 등록 지점(source_type MANUAL, idx manual-<id>)으로 실린 id */
-    fun findLoadedManualPhotoBoothIds(manualPhotoBoothIds: Collection<Long>): Set<Long>
+    /**
+     * booths 중 지금 지도에 마지막 수정 내용대로 나오는 id. enriched 에 MANUAL·manual-<id> 로 실렸고 실린 내용이 마지막 수정 이후이며,
+     * 살아있는 노출 브랜드와 좌표가 있어야 한다
+     */
+    fun findReflectedManualPhotoBoothIds(booths: Collection<ManualPhotoBooth>): Set<Long>
 }

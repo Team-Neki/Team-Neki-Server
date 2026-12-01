@@ -16,7 +16,7 @@
 | PATCH | `/admin/photo-booth/manual/{manualPhotoBoothId}` | 부분 수정 |
 | DELETE | `/admin/photo-booth/manual/{manualPhotoBoothId}` | soft delete |
 
-목록·단건 항목의 `reflectedOnMap` 은 마지막 enrich 결과(`tb_photo_booth_enriched`)에 `source_type = MANUAL`, `idx = manual-<id>` 행이 있는지입니다. 목록은 페이지의 id 를 모아 한 번에 확인합니다.
+목록·단건 항목의 `reflectedOnMap` 은 지금 지도에 마지막 수정 내용대로 나오는지입니다. 마지막 enrich 결과(`tb_photo_booth_enriched`)에 `source_type = MANUAL`, `idx = manual-<id>` 행이 있고, 그 행의 `collected_at` 이 지점의 `updated_at` 이후여야 합니다(Workflow 는 관리자 등록 지점의 `updated_at` 을 `collected_at` 으로 싣습니다). 지도 조회와 같이 살아있는 노출 브랜드와 좌표도 있어야 합니다. 그래서 이미 실린 지점을 수정하면 다음 enrich 전까지 false 이고, 브랜드를 지도에서 숨기면 false 입니다. 목록은 페이지의 지점을 모아 한 번에 확인합니다.
 
 enrich 가 실은 전체 부스는 `GET /admin/photo-booth`(읽기 전용, `PhotoBoothAdminController` -> `AdminPhotoBoothFacade` -> `PhotoBoothRepository`)로 봅니다. 지도 조회와 달리 노출 여부·좌표로 거르지 않고 브랜드를 LEFT JOIN 하므로 살아있는 브랜드가 없는 부스도 브랜드 필드가 null 인 채로 나옵니다. brandId·keyword(지점명 부분일치)·sourceType 으로 거르고 지점명·platform·idx 순입니다. 도메인 규칙 없는 조회라 도메인 서비스 없이 파사드가 리포지터리를 바로 씁니다.
 

@@ -25,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -76,23 +77,30 @@ class PhotoBoothAdminE2ETest {
         jdbcTemplate.update("DELETE FROM tb_photo_booth_enriched")
     }
 
-    /** Workflow 가 적재한 지금 세대 행. enriched 는 Workflow 소유라 엔티티 대신 SQL 로 넣는다 */
+    /**
+     * Workflow 가 적재한 지금 세대 행. enriched 는 Workflow 소유라 엔티티 대신 SQL 로 넣는다.
+     * collectedAtOf 를 주면 Workflow 처럼 그 수동 지점의 지금 updated_at 을 collected_at 으로 싣는다
+     */
     private fun enriched(
         platform: String,
         idx: String,
         name: String,
         sourceType: String = "COLLECTED",
         point: String? = "POINT(127.0276 37.4979)",
+        collectedAtOf: Long? = null,
     ) {
         jdbcTemplate.update(
-            "INSERT INTO tb_photo_booth_enriched (platform, idx, name, address, location, source_dt, source_type) " +
-                "VALUES (?, ?, ?, ?, CAST(? AS GEOMETRY), DATE '2026-11-30', ?)",
+            "INSERT INTO tb_photo_booth_enriched " +
+                "(platform, idx, name, address, location, source_dt, source_type, collected_at) " +
+                "VALUES (?, ?, ?, ?, CAST(? AS GEOMETRY), DATE '2026-11-30', ?, " +
+                "(SELECT updated_at FROM TB_PHOTO_BOOTH_MANUAL WHERE id = CAST(? AS BIGINT)))",
             platform,
             idx,
             name,
             "서울 $name",
             point?.let { "SRID=4326;$it" },
             sourceType,
+            collectedAtOf,
         )
     }
 
@@ -110,12 +118,12 @@ class PhotoBoothAdminE2ETest {
         enriched("GONE", "300", "Gone Store")
     }
 
-    private fun addManualBooth(branchName: String) {
+    private fun addManualBooth(branchName: String, brandId: Long = exposed.id!!) {
         mockMvc.perform(
             post("/admin/photo-booth/manual").cookie(adminCookie)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"brandId":${exposed.id},"branchName":"$branchName","address":"서울 강남구",
+                    """{"brandId":$brandId,"branchName":"$branchName","address":"서울 강남구",
                         "longitude":127.0276,"latitude":37.4979}""",
                 ),
         ).andExpect(status().isCreated)
@@ -202,21 +210,49 @@ class PhotoBoothAdminE2ETest {
     }
 
     @Test
-    @DisplayName("수동 지점 목록과 단건 조회는 enrich 결과에 MANUAL·manual-<id> 로 실렸는지를 reflectedOnMap 으로 준다")
+    @DisplayName("수동 지점의 reflectedOnMap 은 마지막 수정 내용이 노출 브랜드·좌표와 함께 enrich 에 MANUAL 로 실렸을 때만 true 다")
     fun reflectedOnMap() {
         addManualBooth("강남역점")
         addManualBooth("홍대점")
-        val (loaded: ManualPhotoBooth, pending: ManualPhotoBooth) = manualRepository.findAll().sortedBy { it.id }
-        enriched("PHOTOGRAY", "manual-${loaded.id}", "포토그레이 강남역점", sourceType = "MANUAL")
+        addManualBooth("신촌점")
+        addManualBooth("숨김점", brandId = hidden.id!!)
+        val booths: List<ManualPhotoBooth> = manualRepository.findAll().sortedBy { it.id }
+        val (loaded, pending, edited, hiddenBrand) = booths
+        enriched("PHOTOGRAY", "manual-${loaded.id}", "포토그레이 강남역점", sourceType = "MANUAL", collectedAtOf = loaded.id)
         // source_type 이 MANUAL 이 아니면 반영으로 보지 않는다
-        enriched("PHOTOGRAY", "manual-${pending.id}", "포토그레이 홍대점", sourceType = "COLLECTED")
+        enriched("PHOTOGRAY", "manual-${pending.id}", "포토그레이 홍대점", sourceType = "COLLECTED", collectedAtOf = pending.id)
+        // 실린 뒤 고치면 다음 enrich 가 새 updated_at 을 실을 때까지 반영되지 않은 것이다
+        enriched("PHOTOGRAY", "manual-${edited.id}", "포토그레이 신촌점", sourceType = "MANUAL", collectedAtOf = edited.id)
+        mockMvc.perform(
+            patch("/admin/photo-booth/manual/{id}", edited.id!!).cookie(adminCookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"branchName":"신촌역점"}"""),
+        ).andExpect(status().isOk)
+        // 지도에 내리지 않는 브랜드의 지점은 실려 있어도 지도에 나오지 않는다
+        enriched(
+            "HARUFILM",
+            "manual-${hiddenBrand.id}",
+            "하루필름 숨김점",
+            sourceType = "MANUAL",
+            collectedAtOf = hiddenBrand.id,
+        )
 
         mockMvc.perform(get("/admin/photo-booth/manual").cookie(adminCookie))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.manualPhotoBooths[0].id").value(pending.id!!))
-            .andExpect(jsonPath("$.data.manualPhotoBooths[0].reflectedOnMap").value(false))
-            .andExpect(jsonPath("$.data.manualPhotoBooths[1].id").value(loaded.id!!))
-            .andExpect(jsonPath("$.data.manualPhotoBooths[1].reflectedOnMap").value(true))
+            .andExpect(
+                jsonPath("$.data.manualPhotoBooths[*].id")
+                    .value(
+                        contains(
+                            hiddenBrand.id!!.toInt(),
+                            edited.id!!.toInt(),
+                            pending.id!!.toInt(),
+                            loaded.id!!.toInt(),
+                        ),
+                    ),
+            )
+            .andExpect(
+                jsonPath("$.data.manualPhotoBooths[*].reflectedOnMap").value(contains(false, false, false, true)),
+            )
 
         mockMvc.perform(get("/admin/photo-booth/manual/{id}", loaded.id!!).cookie(adminCookie))
             .andExpect(status().isOk)
@@ -231,6 +267,9 @@ class PhotoBoothAdminE2ETest {
             .andExpect(jsonPath("$.data.updatedAt").exists())
             .andExpect(jsonPath("$.data.reflectedOnMap").value(true))
         mockMvc.perform(get("/admin/photo-booth/manual/{id}", pending.id!!).cookie(adminCookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reflectedOnMap").value(false))
+        mockMvc.perform(get("/admin/photo-booth/manual/{id}", edited.id!!).cookie(adminCookie))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.reflectedOnMap").value(false))
     }

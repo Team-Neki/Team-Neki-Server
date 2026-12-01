@@ -28,7 +28,7 @@ class ManualPhotoBoothAdminController(private val facade: AdminManualPhotoBoothF
         summary = "수동 등록 지점 목록",
         description = """
             최근 등록순. brandId 를 넘기면 해당 브랜드만 조회한다.
-            reflectedOnMap 은 마지막 Workflow enrich 실행 결과(tb_photo_booth_enriched)에 manual-<id> 로 실렸는지다.
+            reflectedOnMap 은 마지막 Workflow enrich 가 이 지점의 마지막 수정 내용을 실었고, 브랜드가 지도 노출이며 좌표가 있어 지금 지도에 그대로 나오는지다. 수정 뒤 다음 enrich 전이면 false 다.
         """,
     )
     @GetMapping
@@ -40,7 +40,7 @@ class ManualPhotoBoothAdminController(private val facade: AdminManualPhotoBoothF
     @Operation(
         summary = "수동 등록 지점 단건 조회",
         description = """
-            목록 항목과 같은 모양이다. reflectedOnMap 은 마지막 Workflow enrich 실행 결과에 실렸는지다.
+            목록 항목과 같은 모양이다. reflectedOnMap 의 뜻은 목록과 같다.
             없거나 삭제된 지점이면 400 D-04 이다.
         """,
     )

@@ -1,6 +1,7 @@
 package com.neki.domain.map.infra.persist.jpa
 
 import com.neki.domain.map.dto.MapQuery
+import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothSourceType
@@ -20,6 +21,7 @@ import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.io.WKTReader
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import kotlin.math.cos
 
 /**
@@ -192,19 +194,39 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
         .fromAllWithBrand(query)
         .fetchOne() ?: 0L
 
+    /**
+     * 지금 지도에 마지막 수정 내용대로 나오는 관리자 등록 지점의 id.
+     * enriched 에 MANUAL·manual-<id> 로 실렸고, 실린 collected_at(= 적재 때의 updated_at)이 마지막 수정 이후이며,
+     * 지도 조회(selectPhotoBoothViews)와 같이 살아있는 노출 브랜드와 좌표가 있어야 한다
+     */
     // ponytail: PK 가 (platform, idx) 라 idx 만으로는 인덱스를 못 타고 enriched 를 한 번 훑는다. 느려지면 브랜드 code 를 platform 조건으로 함께 건다
-    fun findLoadedManualPhotoBoothIds(manualPhotoBoothIds: Collection<Long>): Set<Long> {
-        if (manualPhotoBoothIds.isEmpty()) return emptySet()
+    fun findReflectedManualPhotoBoothIds(booths: Collection<ManualPhotoBooth>): Set<Long> {
+        if (booths.isEmpty()) return emptySet()
 
-        return queryFactory
-            .select(enrichedPhotoBooth.key.idx)
+        val collectedAtById: Map<Long, LocalDateTime?> = queryFactory
+            .select(enrichedPhotoBooth.key.idx, enrichedPhotoBooth.collectedAt)
             .from(enrichedPhotoBooth)
+            .join(
+                brand,
+            ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
             .where(
                 enrichedPhotoBooth.sourceType.eq(PhotoBoothSourceType.MANUAL),
-                enrichedPhotoBooth.key.idx.`in`(manualPhotoBoothIds.map { PhotoBoothKey.manualIdx(it) }),
+                enrichedPhotoBooth.key.idx.`in`(booths.map { PhotoBoothKey.manualIdx(it.id!!) }),
+                enrichedPhotoBooth.location.isNotNull,
             )
             .fetch()
-            .mapNotNull { PhotoBoothKey.manualPhotoBoothIdOf(it) }
+            .mapNotNull { row ->
+                PhotoBoothKey.manualPhotoBoothIdOf(row.get(enrichedPhotoBooth.key.idx)!!)
+                    ?.let { it to row.get(enrichedPhotoBooth.collectedAt) }
+            }
+            .toMap()
+
+        return booths
+            .filter { booth ->
+                val collectedAt: LocalDateTime = collectedAtById[booth.id] ?: return@filter false
+                !collectedAt.isBefore(booth.updatedAt!!)
+            }
+            .map { it.id!! }
             .toSet()
     }
 

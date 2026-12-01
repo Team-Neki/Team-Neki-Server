@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.Table
 import org.hibernate.annotations.Immutable
 import org.locationtech.jts.geom.Point
+import java.time.LocalDateTime
 
 /**
  * fileName       : EnrichedPhotoBooth
@@ -39,6 +40,11 @@ class EnrichedPhotoBooth(
     @Enumerated(EnumType.STRING)
     @Column(name = "source_type")
     val sourceType: PhotoBoothSourceType,
+
+    // 관리자 등록 지점은 Workflow 가 TB_PHOTO_BOOTH_MANUAL.updated_at 을 그대로 싣는다 (Workflow region.from_manual).
+    // 마지막 수정이 지도에 실렸는지 이 값으로 가린다. 운영 열은 NOT NULL 이지만 source_type 과 같은 이유로 nullable 로 둔다
+    @Column(name = "collected_at")
+    val collectedAt: LocalDateTime?,
 )
 
 /**

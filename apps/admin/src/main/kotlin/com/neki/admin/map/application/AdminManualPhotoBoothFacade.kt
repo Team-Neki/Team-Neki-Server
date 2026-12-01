@@ -24,13 +24,13 @@ class AdminManualPhotoBoothFacade(
         query: ManualPhotoBoothQuery.GetManualPhotoBooths,
     ): ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths {
         val page: CountedPage<ManualPhotoBooth> = manualPhotoBoothService.getManualPhotoBooths(query)
-        val reflectedIds: Set<Long> = photoBoothRepository.findLoadedManualPhotoBoothIds(page.items.map { it.id!! })
+        val reflectedIds: Set<Long> = photoBoothRepository.findReflectedManualPhotoBoothIds(page.items)
         return ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.of(page, reflectedIds)
     }
 
     fun getManualPhotoBooth(manualPhotoBoothId: Long): ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.Item {
         val booth: ManualPhotoBooth = manualPhotoBoothService.getManualPhotoBooth(manualPhotoBoothId)
-        val reflectedIds: Set<Long> = photoBoothRepository.findLoadedManualPhotoBoothIds(listOf(manualPhotoBoothId))
+        val reflectedIds: Set<Long> = photoBoothRepository.findReflectedManualPhotoBoothIds(listOf(booth))
         return ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.Item.of(booth, manualPhotoBoothId in reflectedIds)
     }
 
