@@ -1,7 +1,9 @@
 package com.neki.domain.map.infra.persist
 
+import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
 import com.neki.domain.map.models.PhotoBoothKey
+import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.models.PhotoBoothWithDistance
 import com.neki.domain.map.repository.PhotoBoothRepository
@@ -32,4 +34,11 @@ class PhotoBoothRepositoryAdapter(private val queryRepository: PhotoBoothQueryRe
         radiusInMeters: Int,
         brandIds: List<Long>?,
     ): List<PhotoBoothWithDistance> = queryRepository.findByDistanceFromPoint(coordinate, radiusInMeters, brandIds)
+
+    override fun findAll(query: MapQuery.GetPhotoBooths): List<PhotoBoothListItem> = queryRepository.findAll(query)
+
+    override fun count(query: MapQuery.GetPhotoBooths): Long = queryRepository.count(query)
+
+    override fun findLoadedManualPhotoBoothIds(manualPhotoBoothIds: Collection<Long>): Set<Long> =
+        queryRepository.findLoadedManualPhotoBoothIds(manualPhotoBoothIds)
 }

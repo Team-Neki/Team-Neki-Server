@@ -71,6 +71,10 @@ object ManualPhotoBoothAdminDto {
          * totalCount 는 현재 페이지가 아니라 조건에 맞는 전체 수다.
          */
         data class GetManualPhotoBooths(val totalCount: Long, val totalPages: Int, val manualPhotoBooths: List<Item>) {
+            /**
+             * reflectedOnMap 은 마지막 Workflow enrich 결과(tb_photo_booth_enriched)에 manual-<id> 로 실렸는지다.
+             * 단건 조회(GET /admin/photo-booth/manual/{id})도 이 모양으로 내려준다.
+             */
             data class Item(
                 val id: Long,
                 val brandId: Long,
@@ -81,26 +85,31 @@ object ManualPhotoBoothAdminDto {
                 val latitude: Double,
                 val createdAt: LocalDateTime,
                 val updatedAt: LocalDateTime,
-            )
+                val reflectedOnMap: Boolean,
+            ) {
+                companion object {
+                    fun of(booth: ManualPhotoBooth, reflectedOnMap: Boolean): Item = Item(
+                        id = booth.id!!,
+                        brandId = booth.brandId,
+                        branchName = booth.branchName,
+                        address = booth.address,
+                        phone = booth.phone,
+                        longitude = booth.longitude,
+                        latitude = booth.latitude,
+                        createdAt = booth.createdAt!!,
+                        updatedAt = booth.updatedAt!!,
+                        reflectedOnMap = reflectedOnMap,
+                    )
+                }
+            }
 
             companion object {
-                fun of(page: CountedPage<ManualPhotoBooth>): GetManualPhotoBooths = GetManualPhotoBooths(
-                    totalCount = page.totalCount,
-                    totalPages = page.totalPages,
-                    manualPhotoBooths = page.items.map {
-                        Item(
-                            id = it.id!!,
-                            brandId = it.brandId,
-                            branchName = it.branchName,
-                            address = it.address,
-                            phone = it.phone,
-                            longitude = it.longitude,
-                            latitude = it.latitude,
-                            createdAt = it.createdAt!!,
-                            updatedAt = it.updatedAt!!,
-                        )
-                    },
-                )
+                fun of(page: CountedPage<ManualPhotoBooth>, reflectedIds: Set<Long>): GetManualPhotoBooths =
+                    GetManualPhotoBooths(
+                        totalCount = page.totalCount,
+                        totalPages = page.totalPages,
+                        manualPhotoBooths = page.items.map { Item.of(it, it.id in reflectedIds) },
+                    )
             }
         }
     }

@@ -1,6 +1,8 @@
 package com.neki.domain.map.repository
 
+import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.PhotoBoothKey
+import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.models.PhotoBoothWithDistance
 import org.locationtech.jts.geom.Coordinate
@@ -28,4 +30,12 @@ interface PhotoBoothRepository {
         radiusInMeters: Int,
         brandIds: List<Long>?,
     ): List<PhotoBoothWithDistance>
+
+    /** 어드민 전체 부스 목록. 위 조회와 달리 노출 여부·좌표·살아있는 브랜드로 거르지 않는다 */
+    fun findAll(query: MapQuery.GetPhotoBooths): List<PhotoBoothListItem>
+
+    fun count(query: MapQuery.GetPhotoBooths): Long
+
+    /** manualPhotoBoothIds 중 지금 세대에 관리자 등록 지점(source_type MANUAL, idx manual-<id>)으로 실린 id */
+    fun findLoadedManualPhotoBoothIds(manualPhotoBoothIds: Collection<Long>): Set<Long>
 }

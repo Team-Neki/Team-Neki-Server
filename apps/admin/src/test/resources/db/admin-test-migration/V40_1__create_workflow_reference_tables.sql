@@ -7,6 +7,8 @@ CREATE TABLE tb_photo_booth_enriched
     address   VARCHAR(255),
     location  geometry(Point, 4326),
     source_dt DATE NOT NULL,
+    -- 운영은 기본값이 없다. 이 열을 모르는 PhotoBoothEnriched 로 넣는 테스트 행을 수집 지점으로 둔다
+    source_type VARCHAR(16) NOT NULL DEFAULT 'COLLECTED',
     b_code    CHAR(10),
     PRIMARY KEY (platform, idx)
 );

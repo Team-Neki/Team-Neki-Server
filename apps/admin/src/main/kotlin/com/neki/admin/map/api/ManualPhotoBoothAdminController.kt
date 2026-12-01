@@ -24,12 +24,31 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/admin/photo-booth/manual")
 class ManualPhotoBoothAdminController(private val facade: AdminManualPhotoBoothFacade) {
 
-    @Operation(summary = "수동 등록 지점 목록", description = "최근 등록순. brandId 를 넘기면 해당 브랜드만 조회한다.")
+    @Operation(
+        summary = "수동 등록 지점 목록",
+        description = """
+            최근 등록순. brandId 를 넘기면 해당 브랜드만 조회한다.
+            reflectedOnMap 은 마지막 Workflow enrich 실행 결과(tb_photo_booth_enriched)에 manual-<id> 로 실렸는지다.
+        """,
+    )
     @GetMapping
     fun getManualPhotoBooths(
         @Valid request: ManualPhotoBoothAdminDto.Request.GetManualPhotoBooths,
     ): BaseResponse<ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths> =
         BaseResponse(data = facade.getManualPhotoBooths(request.toQuery()))
+
+    @Operation(
+        summary = "수동 등록 지점 단건 조회",
+        description = """
+            목록 항목과 같은 모양이다. reflectedOnMap 은 마지막 Workflow enrich 실행 결과에 실렸는지다.
+            없거나 삭제된 지점이면 400 D-04 이다.
+        """,
+    )
+    @GetMapping("/{manualPhotoBoothId}")
+    fun getManualPhotoBooth(
+        @PathVariable manualPhotoBoothId: Long,
+    ): BaseResponse<ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.Item> =
+        BaseResponse(data = facade.getManualPhotoBooth(manualPhotoBoothId))
 
     @Operation(
         summary = "수동 지점 등록",
