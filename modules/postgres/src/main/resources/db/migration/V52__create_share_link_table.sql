@@ -10,8 +10,7 @@ CREATE TABLE TB_SHARE_LINK
     user_id     BIGINT       NOT NULL,
     storage_key VARCHAR(255) NOT NULL,
     expires_at  TIMESTAMP    NOT NULL,
-    created_at  TIMESTAMP    NOT NULL,
-    updated_at  TIMESTAMP    NOT NULL
+    created_at  TIMESTAMP    NOT NULL
 );
 
 -- 공유 링크는 soft delete 하지 않으므로 토큰 unique 를 테이블 전체에 건다
@@ -29,4 +28,3 @@ COMMENT ON COLUMN TB_SHARE_LINK.user_id IS '공유한 사용자 ID (사진 소�
 COMMENT ON COLUMN TB_SHARE_LINK.storage_key IS '공유 대상 사진의 스토리지 키 (S3 키, 인생네컷 photo-booth/...)';
 COMMENT ON COLUMN TB_SHARE_LINK.expires_at IS '만료 일시 (KST, 초 단위)';
 COMMENT ON COLUMN TB_SHARE_LINK.created_at IS '생성 일시';
-COMMENT ON COLUMN TB_SHARE_LINK.updated_at IS '수정 일시';
