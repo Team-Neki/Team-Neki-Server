@@ -1,13 +1,15 @@
 package com.neki.domain.media.models
 
-import com.neki.core.domain.BaseTimeEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EntityListeners
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.DynamicUpdate
+import org.springframework.data.annotation.CreatedDate
+import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -18,11 +20,12 @@ import java.time.temporal.ChronoUnit
  * date           : 2026. 11. 26.
  * description    : 사진(media) 공유 링크. 공유 URL 에는 object key 대신 token 만 노출한다.
  * - token unique 는 V52 의 unique index 로만 건다. 엔티티에 unique = true 를 두지 않는다.
- * - soft delete 하지 않는다. deleted_at 컬럼이 없다.
+ * - soft delete 하지 않는다. deleted_at·updated_at 컬럼이 없고 created_at 만 둔다.
  * - 공유 대상은 storage_key 다(V52). media 테이블을 걷어낼 계획이라 media_id 를 쓰지 않는다.
  *   사진을 지우면 media 가 DELETED 가 되어 조회 시 410 으로 걸러진다.
  */
 @Entity
+@EntityListeners(AuditingEntityListener::class)
 @DynamicUpdate
 @Table(name = "TB_SHARE_LINK")
 class ShareLink(
@@ -41,7 +44,11 @@ class ShareLink(
 
     @Column(name = "expires_at", nullable = false)
     var expiresAt: LocalDateTime,
-) : BaseTimeEntity() {
+
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false)
+    var createdAt: LocalDateTime? = null,
+) {
 
     fun isExpired(now: LocalDateTime): Boolean = !now.isBefore(expiresAt)
 
