@@ -16,7 +16,7 @@ spring:
       mode: always
       schema-locations: classpath:admin-session-schema.sql
   session:
-    timeout: 30m
+    timeout: 24h
     jdbc:
       initialize-schema: never
       table-name: ADMIN_SESSION
@@ -39,7 +39,6 @@ spring:
 server:
   servlet:
     session:
-      timeout: 30m
       cookie:
         name: ADMINSESSION
         http-only: true

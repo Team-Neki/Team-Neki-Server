@@ -117,9 +117,7 @@ class KakaoOauthHelper(private val oauthProperties: OauthProperties, private val
      * Step 2: kid로 공개키 목록에서 해당 공개키 찾기
      */
     private fun findPublicKeyByKid(keys: List<OIDCPublicKey>, kid: String): OIDCPublicKey = keys.find { it.kid == kid }
-        ?: throw BusinessException(
-            ResultCode.INVALID_TOKEN_ERROR,
-        )
+        ?: throw OidcPublicKeyNotFoundException(kid)
 
     /**
      * Step 3-7: 토큰 검증 및 페이로드 추출
