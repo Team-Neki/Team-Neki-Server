@@ -14,4 +14,6 @@ object MediaQuery {
     data class GetMediaMetadata(val ownerId: Long?, val mediaId: Long)
 
     data class GetMediaMetadataList(val ownerId: Long?, val mediaIds: List<Long>)
+
+    data class GetMediaIds(val storageKeys: List<String>)
 }

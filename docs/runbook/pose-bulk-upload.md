@@ -8,7 +8,8 @@ PM 이 준 `pose.csv`, `media.csv`, 이미지 폴더를 적재 스크립트 `upl
 2. 받은 presigned URL 로 S3 에 PUT 합니다.
 3. `POST /api/poses/admin/upload` (JSON) 로 포즈를 등록합니다.
 
-`media_key` 는 `sourceKey` 로 저장되고 DB UNIQUE 입니다. 같은 키는 한 번만 등록됩니다.
+`media_key` 는 `sourceKey` 로 저장되고 살아있는 포즈 사이에서 DB UNIQUE 입니다(V50 partial index). 같은 키는 한 번만 등록됩니다.
+단, 어드민에서 삭제(soft delete)한 포즈의 키는 다시 등록됩니다. 원장 없이(또는 새 원장으로) 재실행하면 삭제한 포즈가 되살아나므로, 어드민에서 지운 포즈는 `pose.csv` 에서도 빼거나 원장을 유지합니다.
 진행 상황은 원장(JSON) 파일에 남으므로 같은 명령을 다시 실행해도 결과가 같습니다.
 
 ## 사전 조건
@@ -136,14 +137,14 @@ python3 <로컬 경로>/upload_poses.py --server https://yapp.suitestudy.com:464
 ```sql
 SELECT p.id, p.source_key, m.id, m.status
 FROM tb_pose p JOIN tb_media m ON m.id = p.media_id
-WHERE m.media_type = 'POSE' AND m.status <> 'UPLOADED';
+WHERE m.media_type = 'POSE' AND m.status <> 'UPLOADED' AND p.deleted_at IS NULL;
 ```
 
 **복구** (행이 나왔을 때)
 1. 행마다 storage_key 를 뽑아 S3 에 객체가 있는지 확인합니다.
    ```bash
    psql "$DB_URL" -qAt -c "SELECT m.id, m.storage_key FROM tb_pose p JOIN tb_media m ON m.id = p.media_id
-     WHERE m.media_type = 'POSE' AND m.status <> 'UPLOADED';" |
+     WHERE m.media_type = 'POSE' AND m.status <> 'UPLOADED' AND p.deleted_at IS NULL;" |
    while IFS='|' read -r id key; do
      aws s3api head-object --bucket "$BUCKET" --key "$key" >/dev/null 2>&1 && echo "$id exists" || echo "$id MISSING"
    done
@@ -154,7 +155,7 @@ WHERE m.media_type = 'POSE' AND m.status <> 'UPLOADED';
    WHERE m.id IN (/* exists 로 확인한 id */)
      AND m.media_type = 'POSE'
      AND m.status = 'INITIATED'
-     AND EXISTS (SELECT 1 FROM tb_pose p WHERE p.media_id = m.id);
+     AND EXISTS (SELECT 1 FROM tb_pose p WHERE p.media_id = m.id AND p.deleted_at IS NULL);
    ```
 3. 객체가 없는(MISSING) 행은 이미지가 없는 포즈입니다. 자동으로 고치지 말고 서버 담당과 확인합니다.
    - 처리 방법 1: 그 포즈를 지운 뒤 원장에서 해당 키를 빼고 재실행합니다.
@@ -181,6 +182,7 @@ WHERE m.media_type = 'POSE'
   AND NOT EXISTS (SELECT 1 FROM tb_pose p WHERE p.media_id = m.id)
 ORDER BY m.id;
 ```
+- 삭제(soft delete)된 포즈가 참조하는 media 는 고아로 보지 않습니다(`deleted_at` 조건을 넣지 않음). 재등록·복구에 다시 쓰일 수 있기 때문입니다.
 - UPLOADED 인데 포즈가 없는 행은 보상 실패 같은 이상 상황입니다. 자동으로 지우지 말고 따로 확인합니다.
 
 **정리** (INITIATED 만, DB 를 먼저 처리)

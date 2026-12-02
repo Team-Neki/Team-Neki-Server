@@ -5,7 +5,6 @@ import com.neki.domain.map.models.Brand
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDate
@@ -41,15 +40,14 @@ object BrandAdminDto {
 
         /**
          * 넘기지 않은 필드는 변경하지 않는다. 하나도 넘기지 않으면 400 이다.
+         * code 는 수집 원천 키라 수정할 수 없어 받지 않는다(보내도 무시).
          */
         data class UpdateBrand(
             @field:Pattern(regexp = ".*\\S.*", message = "name은 공백일 수 없습니다.")
             @field:Size(max = 50, message = "name은 50자 이하여야 합니다.")
             val name: String? = null,
-            @field:Pattern(regexp = ".*\\S.*", message = "code는 공백일 수 없습니다.")
-            @field:Size(max = 30, message = "code는 30자 이하여야 합니다.")
-            val code: String? = null,
-            val mediaId: Long? = null,
+            @field:Pattern(regexp = ".*\\S.*", message = "storageKey는 공백일 수 없습니다.")
+            val storageKey: String? = null,
             val supportAndroidQr: Boolean? = null,
             val supportIosQr: Boolean? = null,
             val exposeToMap: Boolean? = null,
@@ -62,8 +60,9 @@ object BrandAdminDto {
             @field:NotBlank(message = "code는 공백일 수 없습니다.")
             @field:Size(max = 30, message = "code는 30자 이하여야 합니다.")
             val code: String,
-            @field:NotNull(message = "mediaId는 필수 입력값입니다.")
-            val mediaId: Long?,
+            // POST /admin/media/upload 가 내려준 storageKey
+            @field:NotBlank(message = "storageKey는 필수 입력값입니다.")
+            val storageKey: String?,
             val supportAndroidQr: Boolean,
             val supportIosQr: Boolean,
             val exposeToMap: Boolean,
@@ -85,15 +84,16 @@ object BrandAdminDto {
                 val id: Long,
                 val name: String,
                 val code: String,
-                val mediaId: Long?,
                 val supportAndroidQr: Boolean,
                 val supportIosQr: Boolean,
                 val exposeToMap: Boolean,
                 val updatedAt: LocalDate,
+                // 화면은 apps/api 의 /file/image/{storageKey} 로 조립한다. 로고가 없거나 업로드가 확인되지 않은 미디어면 null
+                val storageKey: String?,
             )
 
             companion object {
-                fun of(page: CountedPage<Brand>): GetBrands = GetBrands(
+                fun of(page: CountedPage<Brand>, storageKeys: Map<Long, String>): GetBrands = GetBrands(
                     brandCounts = page.totalCount,
                     totalPages = page.totalPages,
                     brandInfos = page.items.map {
@@ -101,11 +101,11 @@ object BrandAdminDto {
                             it.id!!,
                             it.name,
                             it.code,
-                            it.mediaId,
                             it.supportAndroidQr,
                             it.supportIosQr,
                             it.exposeToMap,
                             it.updatedAt!!.toLocalDate(),
+                            it.mediaId?.let { mediaId -> storageKeys[mediaId] },
                         )
                     },
                 )

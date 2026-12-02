@@ -27,7 +27,7 @@ related:
 | 인가 | Spring이 `ADMIN` 권한을 검사. 화면 숨김이나 Next 검사만으로 접근을 허용하지 않음 |
 | 계정 모델 | 기존 `User`와 `RoleType.ADMIN` 재사용. 초기에는 별도 관리자 계정·승인 테이블을 추가하지 않음 |
 | 로그인 유지 | Spring Session JDBC로 세션 로그인 구현. 저장소는 PostgreSQL |
-| 세션 만료 | 마지막 세션 접근 후 30분 동안 요청이 없으면 만료 |
+| 세션 만료 | 마지막 세션 접근 후 24시간 동안 요청이 없으면 만료 |
 | 책임 | OAuth 응답 검증·Google code 교환·세션 발급과 무효화는 Spring 담당 |
 | Next | OAuth 클라이언트나 별도 세션 발급자가 되는 대신 서버 프록시 담당 |
 | 개발 순서 | 먼저 Spring 엔드포인트를 Google redirect URI로 사용하고 이후 Next 경유로 전환 |
@@ -187,11 +187,11 @@ Spring의 인증 상태와 OAuth 진행 중 세션을 같은 JDBC 저장소에 �
 
 | 메서드와 경로 | 용도 | 접근 조건 |
 |---|---|---|
-| `GET /api/oauth2/authorization/google` | Google 로그인 시작 | 익명 허용, 브라우저 이동으로 호출 |
-| `GET /api/login/oauth2/code/google` | Google 콜백 | 별도 로그인은 요구하지 않으며 OAuth 요청 상관관계 검증 필수 |
-| `GET /api/auth/me` | 본인·현재 ADMIN 권한·세션 상태 조회 | Google 인증 세션의 본인. 대기·권한 회수 상태 포함 |
-| `POST /api/auth/logout` | 세션 무효화와 쿠키 삭제 | 유효한 세션. GET은 로그아웃하지 않음 |
-| 그 외 `/api/**` | Brand·Pose 등 관리 API | 유효한 Google 로그인 세션과 현재 DB의 ADMIN 권한 |
+| `GET /admin/oauth2/authorization/google` | Google 로그인 시작 | 익명 허용, 브라우저 이동으로 호출 |
+| `GET /admin/login/oauth2/code/google` | Google 콜백 | 별도 로그인은 요구하지 않으며 OAuth 요청 상관관계 검증 필수 |
+| `GET /admin/auth/me` | 본인·현재 ADMIN 권한·세션 상태 조회 | Google 인증 세션의 본인. 대기·권한 회수 상태 포함 |
+| `POST /admin/auth/logout` | 세션 무효화와 쿠키 삭제 | 유효한 세션. GET은 로그아웃하지 않음 |
+| 그 외 `/admin/**` | Brand·Pose 등 관리 API | 유효한 Google 로그인 세션과 현재 DB의 ADMIN 권한 |
 
 인증 관련 예외 경로는 관리 API의 포괄 규칙보다 먼저 매칭합니다. 나머지 경로는 기본 거부하며, 관리 API의 미인증 요청은 `401`, 인증됐지만 권한이 없는 요청은 `403`으로 응답합니다. API 호출을 Google 로그인 HTML로 자동 리다이렉트하지 않습니다.
 
@@ -201,7 +201,7 @@ Spring의 인증 상태와 OAuth 진행 중 세션을 같은 JDBC 저장소에 �
 
 세션 쿠키는 어드민 전용 이름을 사용합니다. 운영 기본안은 `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`이며 `Domain`을 지정하지 않는 host 전용 쿠키입니다. 로컬 HTTP 개발의 `Secure` 예외는 개발 설정에 한정합니다.
 
-세션 유휴 만료는 **30분**으로 설정합니다. 로그인 시점부터 고정 30분이 아니라 마지막 세션 접근 이후 30분 동안 요청이 없을 때 만료하며, 세션을 사용하는 요청이 있으면 유휴 시간이 갱신됩니다. 자동 로그인 유지 기능은 초기 범위에서 제외합니다. Next를 포함한 자동 조회가 세션 만료를 계속 연장할 수 있으므로 불필요한 주기적 상태 조회는 두지 않습니다.
+세션 유휴 만료는 **24시간**으로 설정합니다. 로그인 시점부터 고정 24시간이 아니라 마지막 세션 접근 이후 24시간 동안 요청이 없을 때 만료하며, 세션을 사용하는 요청이 있으면 유휴 시간이 갱신됩니다. 처음에는 30분이었지만, 운영자가 잠깐 자리를 비워도 Google 로그인을 다시 해야 하는 부담이 커서 24시간으로 늘렸습니다(BACKEND-313). 재로그인 부담은 줄지만, 쿠키가 유출됐을 때 쓸 수 있는 시간도 그만큼 길어지는 트레이드 오프가 있습니다. 권한 회수는 매 관리 요청의 ADMIN 조회로 바로 반영되고, 쿠키 유출이 의심되면 `admin_session` 행을 지워 세션을 끊습니다(runbook "세션 강제 종료"). 로그인 시각 기준 상한(absolute timeout)은 Spring Session이 제공하지 않아 두지 않았습니다. 자동 로그인 유지 기능은 초기 범위에서 제외합니다. Next를 포함한 자동 조회가 세션 만료를 계속 연장할 수 있으므로 불필요한 주기적 상태 조회는 두지 않습니다.
 
 OAuth 시작 시 만들어진 세션이 콜백까지 이어져야 하며, 인증 완료 시 세션 고정 공격 방지 기능을 유지합니다. 로그아웃은 서버 세션을 무효화하고 같은 이름·범위의 쿠키를 삭제합니다. [Spring 세션 관리](https://docs.spring.io/spring-security/reference/6.5/servlet/authentication/session-management.html)
 
@@ -264,7 +264,7 @@ Google client secret과 DB 비밀번호는 배포 Secret에서 주입합니다. 
 1. 기존 User·ADMIN 구조를 확인하고 관리 계정 이메일 제약, Spring Session JDBC 테이블, 공동 관리 미디어 표시의 PostgreSQL V41~V44 마이그레이션을 준비합니다.
 2. Spring 직접 콜백으로 Google 로그인과 ADMIN 미보유 사용자의 대기 안내를 구현합니다.
 3. DB 쿼리 권한 부여·회수 절차와 매 관리 요청의 현재 ADMIN 인가를 연결합니다.
-4. 세션 쿠키·유휴 만료 30분·POST 로그아웃 및 서버 재시작 후 세션 복원을 검증합니다.
+4. 세션 쿠키·유휴 만료 24시간·POST 로그아웃 및 서버 재시작 후 세션 복원을 검증합니다.
 5. Next 경로·헤더 계약을 확정하고 동일 흐름을 Next 프록시 경유로 검증합니다.
 6. 인증과 PostgreSQL 설정에 맞게 배포 구성을 조정한 뒤 실제 운영 배포를 진행합니다.
 
@@ -275,7 +275,7 @@ Google client secret과 DB 비밀번호는 배포 Secret에서 주입합니다. 
 - Google 로그인 세션이 유효하면 DB에서 ADMIN을 부여한 뒤 재로그인 없이 다음 관리 요청부터 접근할 수 있습니다.
 - 로그인한 관리자의 권한을 DB에서 회수하면 다음 관리 요청부터 차단됩니다.
 - 유효한 세션과 현재 ADMIN 권한이 있는 변경 요청만 처리되고, GET 요청으로는 로그아웃되지 않습니다.
-- 마지막 세션 접근 후 30분 동안 요청이 없으면 만료되고, 그 전에 세션을 사용하는 요청이 있으면 유휴 시간이 갱신됩니다.
+- 마지막 세션 접근 후 24시간 동안 요청이 없으면 만료되고, 그 전에 세션을 사용하는 요청이 있으면 유휴 시간이 갱신됩니다.
 - 로그아웃·만료 세션은 재사용할 수 없고 서버 재시작은 PostgreSQL의 유효 세션을 보존합니다.
 - Next 경유 로그인과 일반 API에서 쿠키·콜백·리다이렉트가 이어지고 사용자 간 캐시가 공유되지 않습니다.
 
@@ -297,4 +297,4 @@ Google client secret과 DB 비밀번호는 배포 Secret에서 주입합니다. 
 
 2026-10-24 `feat/BACKEND-83-admin-auth`에서 서버 직접 콜백, 기존 사용자 등록, 매 요청 ADMIN 조회, JDBC 세션, POST 로그아웃을 구현합니다. 이후 Next 서버 간 호출 구조에 맞춰 CSRF 토큰을 제거했습니다. 운영 적용 전 설계인 항목은 여전히 draft로 관리합니다. 실행·수동 권한 부여·배포 순서는 [admin 인증 runbook](../runbook/admin-auth.md)을 따릅니다.
 
-Next의 프록시와 로그인 UI는 아직 구현 범위에 포함하지 않습니다. OAuth 성공은 고정 상대 경로 `/api/auth/me`로 이동하므로 프록시가 내부 Service host를 브라우저에 노출하지 않고 응답을 전달할 수 있습니다. 실제 Google 자격증명을 사용하는 로그인과 운영 ArgoCD rollout은 환경 준비 후 확인합니다.
+Next의 프록시와 로그인 UI는 아직 구현 범위에 포함하지 않습니다. OAuth 성공은 고정 상대 경로 `/`로, 실패는 `/login?error=<종류>`로 이동하므로 프록시가 내부 Service host를 브라우저에 노출하지 않고 어드민 웹 화면으로 돌려보낼 수 있습니다. 2026-11-29 BACKEND-290 에서 모니터링과 HTTP route 를 API 와 나누려고 어드민 경로를 `/api`에서 `/admin`으로 옮겼습니다. 실제 Google 자격증명을 사용하는 로그인과 운영 ArgoCD rollout은 환경 준비 후 확인합니다.

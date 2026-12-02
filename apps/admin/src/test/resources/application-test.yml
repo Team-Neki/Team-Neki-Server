@@ -16,7 +16,7 @@ spring:
       mode: always
       schema-locations: classpath:admin-session-schema.sql
   session:
-    timeout: 30m
+    timeout: 24h
     jdbc:
       initialize-schema: never
       table-name: ADMIN_SESSION
@@ -28,7 +28,7 @@ spring:
             client-id: admin-test-client
             client-secret: admin-test-secret
             scope: openid,email,profile
-            redirect-uri: '{baseUrl}/api/login/oauth2/code/{registrationId}'
+            redirect-uri: '{baseUrl}/admin/login/oauth2/code/{registrationId}'
         provider:
           google:
             authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
@@ -39,7 +39,6 @@ spring:
 server:
   servlet:
     session:
-      timeout: 30m
       cookie:
         name: ADMINSESSION
         http-only: true

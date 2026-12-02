@@ -2,6 +2,10 @@ spring:
   data:
     redis:
       port: 6379
+      # 기본값(연결 10초, 명령 60초)이면 Redis 장애 때 요청이 그만큼 묶인다. 짧게 끊고 호출부 fallback 으로 넘긴다.
+      # Redis 는 같은 노드에 있어 정상 응답이 1ms 미만이다. 명령 timeout 은 요청마다 붙으므로(조회 + 저장) 짧게 둔다
+      connect-timeout: 1s
+      timeout: 500ms
 ---
 spring:
   config:

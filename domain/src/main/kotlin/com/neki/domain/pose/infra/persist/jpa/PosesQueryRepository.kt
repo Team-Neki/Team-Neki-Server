@@ -1,6 +1,7 @@
 package com.neki.domain.pose.infra.persist.jpa
 
 import com.neki.core.domain.vo.SortOrder
+import com.neki.domain.pose.dto.PoseQuery
 import com.neki.domain.pose.models.HeadCount
 import com.neki.domain.pose.models.Pose
 import com.neki.domain.pose.models.PoseRelation
@@ -126,6 +127,20 @@ class PosesQueryRepository(private val queryFactory: JPAQueryFactory) {
             scrapPose.id.userId.eq(userId),
         )
         .fetchOne() ?: 0L
+
+    // 어드민 목록. 최신순 고정이라 Pagination.sortOrder 는 쓰지 않는다
+    // 일괄 등록으로 createdAt 이 같은 행이 페이지 사이에서 중복·누락되지 않도록 id 로 한 번 더 정렬한다
+    fun findAll(query: PoseQuery.GetAllPoses): List<Pose> = queryFactory
+        .selectFrom(pose)
+        .where(
+            query.headCount?.let { pose.headCount.eq(it) },
+            query.relation?.let { pose.relation.eq(it) },
+        )
+        .orderBy(pose.createdAt.desc(), pose.id.desc())
+        .offset(query.pagination.offset.toLong())
+        // 전체 건수를 따로 세므로 hasNext 판단용 초과 조회(Pagination.limit)가 필요 없다
+        .limit(query.pagination.size.toLong())
+        .fetch()
 
     fun findExistingSourceKeys(sourceKeys: Collection<String>): Set<String> {
         if (sourceKeys.isEmpty()) return emptySet()

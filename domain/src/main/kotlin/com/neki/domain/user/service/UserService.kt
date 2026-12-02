@@ -84,4 +84,8 @@ class UserService(private val userRepositoryPort: UserRepository, private val ni
     }
 
     fun countActiveUsers(): Long = userRepositoryPort.countByOidIsNotNull()
+
+    /** 없는 사용자도 활성이 아닌 것으로 본다 */
+    fun isActiveUser(query: UserQuery.GetUser): Boolean =
+        userRepositoryPort.findById(query.userId)?.isWithdrawn() == false
 }

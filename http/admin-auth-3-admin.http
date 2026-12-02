@@ -2,7 +2,7 @@
 
 ### O-D-8 재로그인 없이 같은 세션에서 ADMIN 이 반영된다
 # @no-cookie-jar
-GET {{adminHost}}/api/auth/me
+GET {{adminHost}}/admin/auth/me
 Cookie: ADMINSESSION={{adminSession}}
 
 > {%
@@ -14,26 +14,27 @@ Cookie: ADMINSESSION={{adminSession}}
 
 ### O-D-9 CSRF 헤더 없이 업로드 티켓을 발급받는다
 # @no-cookie-jar
-POST {{adminHost}}/api/media/upload
+POST {{adminHost}}/admin/media/upload
 Cookie: ADMINSESSION={{adminSession}}
 Content-Type: application/json
 
-{"items":[{"mediaType":"POSE","contentType":"image/png"}]}
+{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}
 
 > {%
     client.test("O-D-9 CSRF 없이 업로드 티켓 발급", () => {
         client.assert(response.status === 200, "status=" + response.status + " resultCode=" + response.body.resultCode);
         const item = response.body.data.items[0];
-        client.assert(item.mediaId > 0, "mediaId 없음");
+        client.assert(item.mediaId === undefined, "응답에 mediaId 가 있음");
+        client.assert(item.storageKey && item.storageKey.startsWith("pose/"), "storageKey=" + item.storageKey);
         client.assert(item.uploadTicket.includes("/pose/"), "uploadTicket=" + item.uploadTicket);
     });
-    client.log("DB 대조용 mediaId = " + response.body.data.items[0].mediaId);
+    client.log("DB 대조용 storageKey = " + response.body.data.items[0].storageKey);
 %}
 
 ### O-D-10 GET 으로는 로그아웃되지 않는다 (요청 후 세션이 그대로 쓰인다)
 # @no-cookie-jar
 # @no-redirect
-GET {{adminHost}}/api/auth/logout
+GET {{adminHost}}/admin/auth/logout
 Cookie: ADMINSESSION={{adminSession}}
 
 > {%
@@ -44,7 +45,7 @@ Cookie: ADMINSESSION={{adminSession}}
 
 ### O-D-11 GET 로그아웃 시도 뒤에도 세션이 살아 있다
 # @no-cookie-jar
-GET {{adminHost}}/api/auth/me
+GET {{adminHost}}/admin/auth/me
 Cookie: ADMINSESSION={{adminSession}}
 
 > {%
@@ -53,13 +54,13 @@ Cookie: ADMINSESSION={{adminSession}}
     });
 %}
 
-### O-D-12 /api 로 옮기기 전의 /admin 경로는 ADMIN 세션으로도 열리지 않는다 (기본 거부 403)
+### O-D-12 /admin 으로 옮기기 전의 /api 경로는 ADMIN 세션으로도 열리지 않는다 (기본 거부 403)
 # @no-cookie-jar
-GET {{adminHost}}/admin/auth/me
+GET {{adminHost}}/api/auth/me
 Cookie: ADMINSESSION={{adminSession}}
 
 > {%
-    client.test("O-D-12 이전 /admin 경로 거부", () => {
+    client.test("O-D-12 이전 /api 경로 거부", () => {
         client.assert(response.status === 403, "status=" + response.status);
     });
 %}

@@ -1,10 +1,10 @@
 package com.neki.api.testfixture
 
 import com.neki.domain.map.models.Brand
-import com.neki.domain.map.models.PhotoBoothLocation
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.ShareLink
 import com.neki.domain.photo.models.FavoritePhoto
 import com.neki.domain.photo.models.Folder
 import com.neki.domain.photo.models.PhotoImage
@@ -22,10 +22,8 @@ import com.neki.domain.support.models.UserTermAgreement
 import com.neki.domain.user.models.ProviderType
 import com.neki.domain.user.models.RoleType
 import com.neki.domain.user.models.User
-import org.locationtech.jts.geom.Coordinate
-import org.locationtech.jts.geom.GeometryFactory
-import org.locationtech.jts.geom.PrecisionModel
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 // ── User ─────────────────────────────────────────────────────────────────────
 
@@ -207,26 +205,19 @@ fun aBrand(
     exposeToMap = exposeToMap,
 )
 
-// ── PhotoBoothLocation ────────────────────────────────────────────────────────
+// ── ShareLink ─────────────────────────────────────────────────────────────────
 
-private val GEOMETRY_FACTORY = GeometryFactory(PrecisionModel(), 4326)
-
-fun aPhotoBoothLocation(
-    id: Long = 1L,
-    mapId: String = "map-$id",
-    brandId: Long = 1L,
-    branchName: String = "강남점",
-    address: String = "서울특별시 강남구 테헤란로 123",
-    longitude: Double = 127.0276,
-    latitude: Double = 37.4979,
-): PhotoBoothLocation {
-    val point = GEOMETRY_FACTORY.createPoint(Coordinate(longitude, latitude))
-    return PhotoBoothLocation(
-        id = id,
-        mapId = mapId,
-        brandId = brandId,
-        branchName = branchName,
-        address = address,
-        location = point,
-    )
-}
+/** expiresAt 은 ShareLink.issue() 와 같이 초 단위로 자른다 (X-Share-Expires-At 은 소수 초 없이 나간다) */
+fun aShareLink(
+    id: Long? = null,
+    token: String = "a".repeat(43),
+    userId: Long = 1L,
+    storageKey: String = "photo-booth/share-test.jpg",
+    expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
+): ShareLink = ShareLink(
+    id = id,
+    token = token,
+    userId = userId,
+    storageKey = storageKey,
+    expiresAt = expiresAt.truncatedTo(ChronoUnit.SECONDS),
+)

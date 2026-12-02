@@ -16,11 +16,15 @@ interface JpaMediaRepository : JpaRepository<Media, Long> {
 
     fun findByIdAndStatus(id: Long, status: MediaStatus): Media?
 
+    fun findByOwnerIdAndStorageKeyAndStatus(ownerId: Long, storageKey: String, status: MediaStatus): Media?
+
     fun findAllByOwnerIdAndIdInAndStatusIn(ownerId: Long, ids: List<Long>, statuses: List<MediaStatus>): List<Media>
 
     fun findAllByIdInAndStatus(ids: List<Long>, status: MediaStatus): List<Media>
 
     fun findAllByIdInAndStatusIn(ids: List<Long>, statuses: List<MediaStatus>): List<Media>
+
+    fun findAllByStorageKeyIn(storageKeys: Collection<String>): List<Media>
 
     fun findAllByOwnerIdAndIdInAndStatus(ownerId: Long, ids: List<Long>, status: MediaStatus): List<Media>
 }

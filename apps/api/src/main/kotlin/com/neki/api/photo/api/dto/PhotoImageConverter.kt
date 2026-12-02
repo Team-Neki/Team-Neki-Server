@@ -83,6 +83,7 @@ object PhotoImageConverter {
                 items = result.photos.map {
                     PhotoImageResponse.GetPhotos.Item(
                         photoId = it.photoId,
+                        storageKey = it.storageKey,
                         imageUrl = toImageUrl(it.storageKey),
                         favorite = it.favorite,
                         contentType = it.contentType,
@@ -98,6 +99,7 @@ object PhotoImageConverter {
         fun toGetPhotoResponse(result: PhotoImageResult.GetPhoto): PhotoImageResponse.GetPhoto =
             PhotoImageResponse.GetPhoto(
                 photoId = result.photoId,
+                storageKey = result.storageKey,
                 imageUrl = toImageUrl(result.storageKey),
                 favorite = result.favorite,
                 contentType = result.contentType,

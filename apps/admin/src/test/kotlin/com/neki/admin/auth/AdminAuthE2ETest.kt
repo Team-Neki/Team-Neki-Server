@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -82,17 +83,18 @@ class AdminAuthE2ETest {
     fun givenAdminSession_whenIssuingMediaTicket_thenUploaderOwnsSharedMedia() {
         val uploader = createUser(RoleType.ADMIN.role)
         val login = login(uploader)
-        val request = """{"items":[{"mediaType":"POSE","contentType":"image/png"}]}"""
+        val request = """{"items":[{"mediaType":"POSE","contentType":"image/webp"}]}"""
 
-        mvc.perform(post("/api/media/upload").contentType("application/json").content(request))
+        mvc.perform(post("/admin/media/upload").contentType("application/json").content(request))
             .andExpect(status().isUnauthorized)
 
         val response = mvc.perform(
-            post("/api/media/upload").cookie(login.cookie).contentType("application/json").content(request),
+            post("/admin/media/upload").cookie(login.cookie).contentType("application/json").content(request),
         ).andExpect(status().isOk).andReturn().response
 
         val item = objectMapper.readTree(response.contentAsString)["data"]["items"][0]
-        val saved = media.findById(item["mediaId"].asLong()).orElseThrow()
+        assertThat(item.has("mediaId")).isFalse()
+        val saved = media.findAllByStorageKeyIn(listOf(item["storageKey"].asText())).single()
         assertThat(saved.ownerId).isEqualTo(uploader.id)
         assertThat(saved.adminManaged).isTrue()
         assertThat(saved.mediaType).isEqualTo(MediaType.POSE)
@@ -103,15 +105,30 @@ class AdminAuthE2ETest {
     @DisplayName("관리자가 아니거나 관리 범위 밖의 미디어 타입이면 업로드 티켓을 발급하지 않는다")
     fun givenNonAdminOrUnsupportedType_whenIssuingMediaTicket_thenNoMediaIsCreated() {
         val pending = login(createUser())
-        val request = """{"items":[{"mediaType":"PHOTO_BOOTH","contentType":"image/png"}]}"""
+        val request = """{"items":[{"mediaType":"PHOTO_BOOTH","contentType":"image/webp"}]}"""
         mvc.perform(
-            post("/api/media/upload").cookie(pending.cookie).contentType("application/json").content(request),
+            post("/admin/media/upload").cookie(pending.cookie).contentType("application/json").content(request),
         ).andExpect(status().isForbidden)
 
         val admin = login(createUser(RoleType.ADMIN.role))
         mvc.perform(
-            post("/api/media/upload").cookie(admin.cookie).contentType("application/json").content(request),
+            post("/admin/media/upload").cookie(admin.cookie).contentType("application/json").content(request),
         ).andExpect(status().isBadRequest)
+        assertThat(media.count()).isZero()
+    }
+
+    @Test
+    @DisplayName("어드민 업로드 티켓은 image/webp 만 발급한다")
+    fun givenNonWebpContentType_whenIssuingMediaTicket_thenBadRequest() {
+        val admin = login(createUser(RoleType.ADMIN.role))
+
+        listOf("image/png", "image/jpeg").forEach { type ->
+            mvc.perform(
+                post("/admin/media/upload").cookie(admin.cookie).contentType("application/json")
+                    .content("""{"items":[{"mediaType":"POSE","contentType":"$type"}]}"""),
+            ).andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.resultCode").value("D-01"))
+        }
         assertThat(media.count()).isZero()
     }
 
@@ -148,9 +165,9 @@ class AdminAuthE2ETest {
     @Test
     @DisplayName("익명 API 요청은 로그인 화면 이동 대신 401을 반환한다")
     fun givenAnonymous_whenRequestingMeOrAdmin_thenUnauthorized() {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/admin/auth/me")).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.resultCode").value("D-999"))
-        mvc.perform(get("/api/test")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/admin/test")).andExpect(status().isUnauthorized)
     }
 
     @Test
@@ -163,10 +180,10 @@ class AdminAuthE2ETest {
         assertThat(me["userId"].asLong()).isEqualTo(user.id)
         assertThat(me["email"].asText()).isEqualTo(user.email)
         assertThat(me["admin"].asBoolean()).isFalse()
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ADMIN_SESSION_ATTRIBUTES", Int::class.java))
             .isGreaterThan(0)
-        assertThat(sessions.findById(login.id)!!.maxInactiveInterval).isEqualTo(Duration.ofMinutes(30))
+        assertThat(sessions.findById(login.id)!!.maxInactiveInterval).isEqualTo(Duration.ofHours(24))
     }
 
     @Test
@@ -174,14 +191,14 @@ class AdminAuthE2ETest {
     fun givenPendingSession_whenAdminGranted_thenSameSessionImmediatelyAllowed() {
         val user: User = createUser()
         val login = login(user)
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
 
         user.roles = "${RoleType.USER.role},${RoleType.ADMIN.role}"
         users.saveAndFlush(user)
 
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isOk)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isOk)
         assertThat(me(login.cookie)["admin"].asBoolean()).isTrue()
-        mvc.perform(post("/api/test").cookie(login.cookie)).andExpect(status().isOk)
+        mvc.perform(post("/admin/test").cookie(login.cookie)).andExpect(status().isOk)
     }
 
     @Test
@@ -189,12 +206,12 @@ class AdminAuthE2ETest {
     fun givenAdminSession_whenAdminRevoked_thenNextRequestForbidden() {
         val user: User = createUser(RoleType.ADMIN.role)
         val login = login(user)
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isOk)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isOk)
 
         user.roles = RoleType.USER.role
         users.saveAndFlush(user)
 
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
         assertThat(me(login.cookie)["admin"].asBoolean()).isFalse()
     }
 
@@ -202,7 +219,7 @@ class AdminAuthE2ETest {
     @DisplayName("ADMIN과 이름이 비슷한 다른 권한은 관리자 권한으로 인정하지 않는다")
     fun givenSimilarRole_whenRequestingAdmin_thenForbidden() {
         val login = login(createUser("ROLE_ADMINISTRATOR"))
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
     }
 
     @Test
@@ -212,7 +229,7 @@ class AdminAuthE2ETest {
         val login = login(user)
         users.deleteById(user.id!!)
 
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
     }
 
     @Test
@@ -220,7 +237,7 @@ class AdminAuthE2ETest {
     fun givenAdminSession_whenWritingWithoutCsrf_thenWriteAllowed() {
         val login = login(createUser(RoleType.ADMIN.role))
 
-        mvc.perform(post("/api/test").cookie(login.cookie)).andExpect(status().isOk)
+        mvc.perform(post("/admin/test").cookie(login.cookie)).andExpect(status().isOk)
         assertThat(routes.writes.get()).isEqualTo(1)
     }
 
@@ -231,41 +248,42 @@ class AdminAuthE2ETest {
     }
 
     @Test
-    @DisplayName("/api 로 옮기기 전의 /api 경로는 ADMIN 세션으로도 열리지 않는다")
-    fun givenAdminSession_whenRequestingLegacyAdminPath_thenForbidden() {
+    @DisplayName("/admin 으로 옮기기 전의 /api 경로는 ADMIN 세션으로도 열리지 않는다")
+    fun givenAdminSession_whenRequestingLegacyApiPath_thenForbidden() {
         val login = login(createUser(RoleType.ADMIN.role))
 
-        mvc.perform(get("/admin/auth/me").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/api/auth/me").cookie(login.cookie)).andExpect(status().isForbidden)
+        mvc.perform(get("/api/oauth2/authorization/google")).andExpect(status().isUnauthorized)
     }
 
     @Test
     @DisplayName("로그아웃은 POST만 받고 이후 기존 세션을 재사용할 수 없다")
     fun givenPendingSession_whenLoggingOut_thenOnlyPostDeletesSession() {
         val login = login(createUser())
-        mvc.perform(get("/api/auth/logout").cookie(login.cookie))
+        mvc.perform(get("/admin/auth/logout").cookie(login.cookie))
         assertThat(sessions.findById(login.id)).isNotNull()
 
-        mvc.perform(post("/api/auth/logout").cookie(login.cookie)).andExpect(status().isOk)
+        mvc.perform(post("/admin/auth/logout").cookie(login.cookie)).andExpect(status().isOk)
 
         assertThat(sessions.findById(login.id)).isNull()
-        mvc.perform(get("/api/auth/me").cookie(login.cookie)).andExpect(status().isUnauthorized)
+        mvc.perform(get("/admin/auth/me").cookie(login.cookie)).andExpect(status().isUnauthorized)
     }
 
     @Test
-    @DisplayName("유휴 시간이 30분을 지난 JDBC 세션으로는 접근할 수 없다")
+    @DisplayName("유휴 시간이 24시간을 지난 JDBC 세션으로는 접근할 수 없다")
     fun givenExpiredSession_whenRequestingAdmin_thenUnauthorized() {
         val login = login(createUser(RoleType.ADMIN.role))
         val session = sessions.findById(login.id)!!
-        session.lastAccessedTime = Instant.now().minus(Duration.ofMinutes(31))
+        session.lastAccessedTime = Instant.now().minus(Duration.ofHours(24).plusMinutes(1))
         sessions.save(session)
 
-        mvc.perform(get("/api/test").cookie(login.cookie)).andExpect(status().isUnauthorized)
+        mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isUnauthorized)
     }
 
     @Test
     @DisplayName("Google 로그인 시작은 인증 요청을 JDBC 세션에 저장하고 Google로 이동한다")
     fun givenAnonymous_whenStartingGoogleLogin_thenStateAndSessionPersisted() {
-        val response = mvc.perform(get("/api/oauth2/authorization/google"))
+        val response = mvc.perform(get("/admin/oauth2/authorization/google"))
             .andExpect(status().is3xxRedirection).andReturn().response
 
         assertThat(response.redirectedUrl).startsWith("https://accounts.google.com/")
@@ -275,11 +293,12 @@ class AdminAuthE2ETest {
     }
 
     @Test
-    @DisplayName("저장된 로그인 요청과 일치하지 않는 Google 콜백은 인증에 실패한다")
-    fun givenUnknownState_whenReceivingGoogleCallback_thenUnauthorized() {
+    @DisplayName("저장된 로그인 요청과 일치하지 않는 Google 콜백은 로그인 화면으로 돌려보낸다")
+    fun givenUnknownState_whenReceivingGoogleCallback_thenRedirectedToLoginWithError() {
         mvc.perform(
-            get("/api/login/oauth2/code/google").param("code", "unused-code").param("state", "unknown-state"),
-        ).andExpect(status().isUnauthorized)
+            get("/admin/login/oauth2/code/google").param("code", "unused-code").param("state", "unknown-state"),
+        ).andExpect(status().isFound)
+            .andExpect(redirectedUrl("/login?error=login_failed"))
     }
 
     private fun createUser(roles: String = RoleType.USER.role): User = AdminTestSession.createUser(users, roles)
@@ -287,7 +306,7 @@ class AdminAuthE2ETest {
     private fun login(user: User): AdminTestSession.Login = AdminTestSession.login(jdbcSessions, user)
 
     private fun me(cookie: Cookie): JsonNode {
-        val response = mvc.perform(get("/api/auth/me").cookie(cookie))
+        val response = mvc.perform(get("/admin/auth/me").cookie(cookie))
             .andExpect(status().isOk).andReturn().response
         val body: JsonNode = objectMapper.readTree(response.contentAsString)
         assertThat(body["resultCode"].asText()).isEqualTo("D-0")
@@ -297,7 +316,7 @@ class AdminAuthE2ETest {
 
 @TestComponent
 @RestController
-@RequestMapping("/api/test")
+@RequestMapping("/admin/test")
 class AdminAuthTestController {
     val writes = AtomicInteger()
 

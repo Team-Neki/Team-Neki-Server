@@ -281,6 +281,7 @@ class GetPosesE2ETest : PoseE2ETestBase() {
                 .body("resultCode", equalTo(ResultCode.SUCCESS.code))
                 .body("data.items", hasSize<Int>(3))
                 .body("data.items[0].poseId", equalTo(poses[2].id!!.toInt()))
+                .body("data.items[0].storageKey", equalTo(mediaRepository.findById(poses[2].mediaId).get().storageKey))
                 .body("data.items[1].poseId", equalTo(poses[1].id!!.toInt()))
                 .body("data.items[2].poseId", equalTo(poses[0].id!!.toInt()))
         }
