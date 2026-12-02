@@ -144,22 +144,6 @@ class IssueShareLinkE2ETest : ShareE2ETestBase() {
         }
 
         @Test
-        @DisplayName("soft delete 된 링크만 있으면 새 토큰을 발급한다")
-        fun givenOnlyDeletedLink_whenIssue_thenIssuesNewToken() {
-            // given
-            val (photo, _) = createSharablePhoto(testUser.id!!)
-            val deleted: ShareLink =
-                saveShareLink(testUser.id!!, photo.storageKey, deletedAt = LocalDateTime.now().minusMinutes(1))
-
-            // when
-            val response: ExtractableResponse<Response> = issue(photo.storageKey)
-
-            // then
-            response.statusCode() shouldBe HttpStatus.OK.value()
-            response.path<String>("data.token") shouldNotBe deleted.token
-        }
-
-        @Test
         @DisplayName("앱 흐름: 사진 상세 응답의 storageKey 로 발급한다")
         fun givenPhotoDetailStorageKey_whenIssue_thenOk() {
             // given

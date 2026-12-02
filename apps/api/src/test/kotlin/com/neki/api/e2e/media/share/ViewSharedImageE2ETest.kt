@@ -193,22 +193,6 @@ class ViewSharedImageE2ETest : ShareE2ETestBase() {
             response.statusCode() shouldBe HttpStatus.NOT_FOUND.value()
             response.path<String>("resultCode") shouldBe ResultCode.SHARE_NOT_FOUND.code
         }
-
-        @Test
-        @DisplayName("soft delete 된 링크는 404 D-19 (취소 API 전까지 의도된 동작)")
-        fun givenDeletedLink_whenView_thenNotFound() {
-            // given
-            val (photo, _) = createSharablePhoto(testUser.id!!)
-            val link: ShareLink =
-                saveShareLink(testUser.id!!, photo.storageKey, deletedAt = LocalDateTime.now().minusMinutes(1))
-
-            // when
-            val response: ExtractableResponse<Response> = view(link.token)
-
-            // then
-            response.statusCode() shouldBe HttpStatus.NOT_FOUND.value()
-            response.path<String>("resultCode") shouldBe ResultCode.SHARE_NOT_FOUND.code
-        }
     }
 
     @Nested

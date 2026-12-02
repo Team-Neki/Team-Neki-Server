@@ -88,7 +88,6 @@ abstract class ShareE2ETestBase : E2ETestBase() {
         userId: Long,
         storageKey: String,
         expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
-        deletedAt: LocalDateTime? = null,
         token: String = randomToken(),
     ): ShareLink = shareLinkRepository.save(
         aShareLink(
@@ -96,7 +95,6 @@ abstract class ShareE2ETestBase : E2ETestBase() {
             userId = userId,
             storageKey = storageKey,
             expiresAt = expiresAt,
-            deletedAt = deletedAt,
         ),
     )
 

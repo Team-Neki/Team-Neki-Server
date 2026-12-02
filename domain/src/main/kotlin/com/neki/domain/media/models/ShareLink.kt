@@ -8,7 +8,6 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.DynamicUpdate
-import org.hibernate.annotations.SQLRestriction
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -18,13 +17,13 @@ import java.time.temporal.ChronoUnit
  * author         : darren
  * date           : 2026. 11. 26.
  * description    : 사진(media) 공유 링크. 공유 URL 에는 object key 대신 token 만 노출한다.
- * - token unique 는 partial unique index(V52)로만 건다. 엔티티에 unique = true 를 두지 않는다.
+ * - token unique 는 V52 의 unique index 로만 건다. 엔티티에 unique = true 를 두지 않는다.
+ * - soft delete 하지 않는다. deleted_at 컬럼이 없다.
  * - 공유 대상은 storage_key 다(V52). media 테이블을 걷어낼 계획이라 media_id 를 쓰지 않는다.
  *   사진을 지우면 media 가 DELETED 가 되어 조회 시 410 으로 걸러진다.
  */
 @Entity
 @DynamicUpdate
-@SQLRestriction("deleted_at IS NULL")
 @Table(name = "TB_SHARE_LINK")
 class ShareLink(
     @Id
@@ -42,9 +41,6 @@ class ShareLink(
 
     @Column(name = "expires_at", nullable = false)
     var expiresAt: LocalDateTime,
-
-    @Column(name = "deleted_at", nullable = true)
-    var deletedAt: LocalDateTime? = null,
 ) : BaseTimeEntity() {
 
     fun isExpired(now: LocalDateTime): Boolean = !now.isBefore(expiresAt)

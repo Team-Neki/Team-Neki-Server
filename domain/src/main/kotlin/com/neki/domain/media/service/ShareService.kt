@@ -24,14 +24,10 @@ import java.time.LocalDateTime
  * | 상황                              | 결과              |
  * |-----------------------------------|-------------------|
  * | 토큰 형식 오류                    | SHARE_NOT_FOUND   |
- * | DB 에 없음 (soft-deleted 링크 포함) | SHARE_NOT_FOUND   |
+ * | DB 에 없음                        | SHARE_NOT_FOUND   |
  * | 만료                              | SHARE_EXPIRED     |
  * | 사진 삭제(media DELETED) / 비 UPLOADED | SHARE_EXPIRED |
  * | 공유한 사용자 탈퇴                | SHARE_EXPIRED     |
- *
- * soft-deleted 링크는 @SQLRestriction 때문에 조회되지 않아 404 가 된다. 링크를 soft delete 하는
- * 코드 경로(공유 취소 API)가 아직 없어서 우회 쿼리를 두지 않았다. 취소 API 를 추가할 때 410 이 필요하면
- * 삭제 포함 조회를 추가하고 이 판정을 바꾼다.
  */
 @Component
 class ShareService(
@@ -66,7 +62,7 @@ class ShareService(
             ),
         )
 
-    /** 404: 형식 오류, 미존재(soft-deleted 포함) / 410: 존재하지만 만료 */
+    /** 404: 형식 오류, 미존재 / 410: 존재하지만 만료 */
     fun getViewableLink(token: String, now: LocalDateTime): ShareLink {
         if (!ShareTokenPolicy.isWellFormed(token)) {
             throw BusinessException(ResultCode.SHARE_NOT_FOUND)

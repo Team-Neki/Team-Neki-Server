@@ -11,7 +11,6 @@ import java.time.LocalDateTime
  */
 interface ShareLinkRepository {
 
-    /** soft delete 된 링크는 @SQLRestriction 으로 제외된다 */
     fun getByToken(token: String): ShareLink?
 
     /** expires_at > now 인 링크 중 만료가 가장 늦은 것 */

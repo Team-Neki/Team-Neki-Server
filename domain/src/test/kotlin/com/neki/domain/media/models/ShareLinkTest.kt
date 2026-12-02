@@ -56,6 +56,5 @@ class ShareLinkTest :
             issued.token shouldBe "token"
             issued.userId shouldBe 1L
             issued.storageKey shouldBe "photo-booth/a.jpg"
-            issued.deletedAt shouldBe null
         }
     })
