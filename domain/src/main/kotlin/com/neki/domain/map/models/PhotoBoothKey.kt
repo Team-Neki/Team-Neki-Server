@@ -32,6 +32,15 @@ data class PhotoBoothKey(
         private const val MAX_PLATFORM_LENGTH = 32
         private const val MAX_IDX_LENGTH = 64
 
+        // Workflow enrich 가 관리자 등록 지점(TB_PHOTO_BOOTH_MANUAL)을 싣는 idx 모양
+        private const val MANUAL_IDX_PREFIX = "manual-"
+        private val MANUAL_IDX = Regex("$MANUAL_IDX_PREFIX(\\d+)")
+
+        fun manualIdx(manualPhotoBoothId: Long): String = "$MANUAL_IDX_PREFIX$manualPhotoBoothId"
+
+        /** idx 가 manual-<숫자> 면 그 숫자(TB_PHOTO_BOOTH_MANUAL.id), 아니면 null */
+        fun manualPhotoBoothIdOf(idx: String): Long? = MANUAL_IDX.matchEntire(idx)?.groupValues?.get(1)?.toLongOrNull()
+
         /**
          * 부스 id 를 키로 되돌린다. 모양이 맞지 않으면 null.
          * platform(브랜드 코드)에는 `:` 가 없으므로 첫 `:` 뒤는 전부 idx 로 본다.
