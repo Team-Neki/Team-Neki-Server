@@ -22,4 +22,7 @@ object ShareResult {
 
     /** HEAD 응답용. ViewSharedImage 에서 content 만 뺀 값 */
     data class HeadSharedImage(val maxAge: Duration, val expiresAt: LocalDateTime)
+
+    /** 받은 사람 소유 media id (새로 만들었거나 재사용한 행) */
+    data class CopySharedMedia(val mediaId: Long)
 }

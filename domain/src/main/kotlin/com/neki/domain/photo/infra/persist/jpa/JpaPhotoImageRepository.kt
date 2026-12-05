@@ -16,4 +16,6 @@ interface JpaPhotoImageRepository : JpaRepository<PhotoImage, Long> {
     fun findAllByUserIdAndIdIn(userId: Long, ids: List<Long>): List<PhotoImage>
 
     fun existsByUserIdAndId(userId: Long, photoId: Long): Boolean
+
+    fun existsByUserIdAndMediaId(userId: Long, mediaId: Long): Boolean
 }

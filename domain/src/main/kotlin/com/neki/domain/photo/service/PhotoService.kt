@@ -9,6 +9,7 @@ import com.neki.domain.photo.dto.PhotoImageQuery
 import com.neki.domain.photo.dto.UserScoped
 import com.neki.domain.photo.models.PhotoImage
 import com.neki.domain.photo.models.PhotoWithFavorite
+import com.neki.domain.photo.models.UploadMethod
 import com.neki.domain.photo.repository.PhotoImageRepository
 import org.springframework.stereotype.Component
 
@@ -117,6 +118,21 @@ class PhotoService(private val photoImageRepository: PhotoImageRepository) {
                 )
             }
     }
+
+    /**
+     * 공유받은 사진을 이미 저장했는지 확인한다. mediaId 는 오케스트레이션 중에 정해지는 값이다 (command에 담기지 않는 값).
+     */
+    fun existsOwnedPhotoOfMedia(command: PhotoImageCommand.SaveSharedPhoto, mediaId: Long): Boolean =
+        photoImageRepository.existsOwnedPhotoByMediaId(command.userId, mediaId)
+
+    /**
+     * 공유받은 사진을 SHARE 업로드 방식으로 만든다. mediaId 는 오케스트레이션 중에 정해지는 값이다.
+     */
+    fun createSharedPhoto(command: PhotoImageCommand.SaveSharedPhoto, mediaId: Long): PhotoImage = PhotoImage(
+        userId = command.userId,
+        mediaId = mediaId,
+        uploadMethod = UploadMethod.SHARE,
+    )
 
     fun savePhotos(photos: List<PhotoImage>): List<PhotoImage> = photoImageRepository.saveAll(photos)
 

@@ -15,6 +15,10 @@ import jakarta.persistence.Table
  * author         : koo
  * date           : 2026. 1. 2.
  * description    : 미디어 파일 엔티티. fileId로 접근
+ * - storage_key 는 소유자별로 여러 행이 공유할 수 있다 (공유받은 사진 저장, V54). 소유자별 UPLOADED 행은 최대 1개다.
+ * - 행을 삭제해도 status 만 DELETED 로 바뀌고 S3 객체는 남는다.
+ * - S3 객체를 물리 삭제하려면 지우려는 행을 제외하고 같은 storage_key 를 쓰는 status <> DELETED 행이 0개인지 먼저 확인해야 한다.
+ * - 나중에 photo 가 storage_key 를 직접 가지면 같은 규칙을 photo 행 기준으로 적용한다.
  */
 @Entity
 @Table(name = "TB_MEDIA")
@@ -82,6 +86,21 @@ class Media(
             UploadConfirmStatus.CONFIRMED
         }
         else -> UploadConfirmStatus.NOT_UPLOADED
+    }
+
+    companion object {
+        /** 공유받은 사진 저장용. 원본과 같은 storage_key 를 받은 사람 소유 UPLOADED 로 만든다 (S3 재업로드 없음) */
+        fun sharedCopy(source: Media, ownerId: Long): Media = Media(
+            storageKey = source.storageKey,
+            ownerId = ownerId,
+            mediaType = source.mediaType,
+            status = MediaStatus.UPLOADED,
+            contentType = source.contentType,
+            width = source.width,
+            height = source.height,
+            size = source.size,
+            adminManaged = false,
+        )
     }
 }
 
