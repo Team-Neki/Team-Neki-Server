@@ -5,6 +5,7 @@ import com.neki.domain.media.models.MediaRef
 import com.neki.domain.media.models.MediaStorageUploadTicket
 import com.neki.domain.media.models.MediaType
 import com.neki.domain.media.models.StoredObject
+import com.neki.domain.media.models.StoredObjectStream
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
@@ -41,6 +42,11 @@ class FakeMediaStorageAdapter : MediaStorage {
         fetchCount.compute(key) { _, count -> (count ?: 0) + 1 }
         onFetchCallback?.invoke()
         return storage[key] ?: ByteArray(0)
+    }
+
+    override fun openBinaryByKey(key: String): StoredObjectStream {
+        val data: ByteArray = fetchBinaryByKey(key)
+        return StoredObjectStream(data.size.toLong(), data.inputStream())
     }
 
     override fun findAll(prefix: String): List<MediaRef> = storage.keys
