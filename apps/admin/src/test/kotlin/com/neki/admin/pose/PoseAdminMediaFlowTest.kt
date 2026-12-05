@@ -156,6 +156,33 @@ class PoseAdminMediaFlowTest {
     }
 
     @Test
+    @DisplayName("같은 storageKey 의 비 관리자 행(공유 저장 복사본)이 있어도 관리자 행으로 등록된다")
+    fun uploadPosesUsesAdminRowWhenSameKeyHasNonAdminCopy() {
+        val admin: Media = seedMedia()
+        // H2 에는 V54 partial unique 가 없어 같은 key 의 비 관리자 행을 바로 넣을 수 있다
+        val copy: Media = mediaRepository.save(
+            Media(
+                storageKey = admin.storageKey,
+                ownerId = uploaderId + 1000,
+                mediaType = DomainMediaType.PHOTO_BOOTH,
+                status = MediaStatus.UPLOADED,
+                contentType = "image/png",
+                adminManaged = false,
+            ),
+        )
+
+        mockMvc.perform(
+            adminPost("/admin/pose").contentType(MediaType.APPLICATION_JSON).content(uploadsJson(admin.storageKey)),
+        ).andExpect(status().isCreated)
+
+        val saved: Pose = poseRepository.findAll().single()
+        saved.mediaId shouldBe admin.id
+        mediaRepository.findAllByStorageKeyIn(listOf(admin.storageKey)).single { it.adminManaged }.status shouldBe
+            MediaStatus.UPLOADED
+        mediaRepository.findById(copy.id!!).get().adminManaged shouldBe false
+    }
+
+    @Test
     @DisplayName("중복 storageKey 가 섞이면 400이고 아무것도 저장되지 않는다")
     fun duplicateStorageKeysStoreNothing() {
         val media: Media = seedMedia()

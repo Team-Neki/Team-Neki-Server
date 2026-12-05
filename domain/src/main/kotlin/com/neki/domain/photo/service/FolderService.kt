@@ -53,7 +53,7 @@ class FolderService(
     /**
      * 업로드 대상 폴더를 지정했다면 내 폴더인지 확인한다.
      */
-    fun validateFolderOwnership(command: PhotoImageCommand.UploadPhoto) {
+    fun validateFolderOwnership(command: PhotoImageCommand.FolderTargeted) {
         command.folderId?.let { getOwnedFolder(command.userId, it) }
     }
 
@@ -134,7 +134,7 @@ class FolderService(
     /**
      * 오케스트레이션 중에 정해지는 사진 목록을 담는다 (command에 담기지 않는 값).
      */
-    fun addPhotosToFolder(command: PhotoImageCommand.UploadPhoto, photoIds: List<Long>) {
+    fun addPhotosToFolder(command: PhotoImageCommand.FolderTargeted, photoIds: List<Long>) {
         command.folderId?.let { photoImageFolderRepository.saveAll(photoIds, it) }
     }
 

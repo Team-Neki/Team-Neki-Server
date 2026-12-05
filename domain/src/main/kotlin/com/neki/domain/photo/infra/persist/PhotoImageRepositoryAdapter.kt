@@ -82,6 +82,10 @@ class PhotoImageRepositoryAdapter(
     override fun existsOwnedPhoto(userId: Long, photoId: Long): Boolean =
         jpaRepository.existsByUserIdAndId(userId, photoId)
 
+    // @SQLRestriction 으로 soft delete 된 사진은 제외된다
+    override fun existsOwnedPhotoByMediaId(userId: Long, mediaId: Long): Boolean =
+        jpaRepository.existsByUserIdAndMediaId(userId, mediaId)
+
     override fun getLatestFavoritePhoto(userId: Long): PhotoImage? = queryRepository.findLatestFavoritePhoto(userId)
 
     override fun countOwnedPhotos(userId: Long, folderId: Long?): Long =
