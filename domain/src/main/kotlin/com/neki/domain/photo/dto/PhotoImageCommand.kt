@@ -10,12 +10,17 @@ import java.time.LocalDateTime
  * description    : Photo image domain command
  */
 object PhotoImageCommand {
+    /** 사진을 만들면서 담을 폴더(선택)를 지정하는 command */
+    interface FolderTargeted : UserScoped {
+        val folderId: Long?
+    }
+
     data class UploadPhoto(
         override val userId: Long,
-        val folderId: Long?,
+        override val folderId: Long?,
         val uploads: List<Item>,
         val favorite: Boolean,
-    ) : UserScoped {
+    ) : FolderTargeted {
         data class Item(
             val mediaId: Long,
             val uploadMethod: UploadMethod?,
@@ -23,6 +28,10 @@ object PhotoImageCommand {
             val capturedAt: LocalDateTime?,
         )
     }
+
+    /** 공유 링크(token)로 받은 사진을 내 앨범에 저장한다 */
+    data class SaveSharedPhoto(override val userId: Long, val token: String, override val folderId: Long?) :
+        FolderTargeted
 
     data class DeletePhotos(override val userId: Long, val photoIds: List<Long>) : UserScoped
 

@@ -1,9 +1,14 @@
 package com.neki.domain.media.infra.persist
 
+import com.neki.core.code.ResultCode
+import com.neki.core.exception.BusinessException
 import com.neki.domain.media.infra.persist.jpa.JpaMediaRepository
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.repository.MediaRepository
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Repository
 
 /**
@@ -14,6 +19,7 @@ import org.springframework.stereotype.Repository
  */
 @Repository
 class MediaRepositoryAdapter(private val jpaRepository: JpaMediaRepository) : MediaRepository {
+    private val log: Logger = LoggerFactory.getLogger(javaClass)
 
     override fun getActiveMedia(id: Long): Media? = jpaRepository.findByIdAndStatus(id, MediaStatus.UPLOADED)
 
@@ -43,6 +49,18 @@ class MediaRepositoryAdapter(private val jpaRepository: JpaMediaRepository) : Me
         jpaRepository.findAllByStorageKeyIn(storageKeys)
 
     override fun save(media: Media): Media = jpaRepository.save(media)
+
+    override fun insert(media: Media): Media = try {
+        jpaRepository.save(media)
+    } catch (e: DataIntegrityViolationException) {
+        log.warn(
+            "[MediaInsertConflict] ownerId={} storageKey={} cause={}",
+            media.ownerId,
+            media.storageKey,
+            e.mostSpecificCause.message,
+        )
+        throw BusinessException(ResultCode.ALREADY_REQUEST)
+    }
 
     override fun saveAll(medias: List<Media>): List<Media> = jpaRepository.saveAll(medias)
 

@@ -1,9 +1,12 @@
 package com.neki.api.photo.api.dto
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.neki.domain.photo.models.UploadMethod
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.annotation.Nullable
 import jakarta.validation.Valid
+import jakarta.validation.constraints.AssertTrue
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
@@ -48,8 +51,25 @@ object PhotoImageRequest {
 
             @field:Schema(description = "사진 찍은 날짜", example = "2025-12-23T07:09:00")
             val capturedAt: LocalDateTime?,
-        )
+        ) {
+            // SHARE 는 공유 저장 API(POST /api/photos/shared)만 쓴다. getter 제약이라 FieldError(400 D-01)로 나간다
+            @get:JsonIgnore
+            @get:AssertTrue(message = "uploadMethod 는 QR, DIRECT_UPLOAD 만 보낼 수 있습니다.")
+            val isUploadMethodAllowed: Boolean
+                get() = uploadMethod != UploadMethod.SHARE
+        }
     }
+
+    @Schema(name = "SaveSharedPhotoRequest")
+    data class SaveSharedPhoto(
+        @field:Schema(description = "공유 웹/딥링크 URL 의 토큰", example = "Xb3k9Qm2vT8rN1pL5sW7yZ0aC4dE6fG8hJ2kM4nP6qR")
+        @field:NotBlank(message = "token은 필수 입력값입니다.")
+        val token: String?,
+
+        @field:Schema(description = "저장할 폴더 ID (선택)", example = "1")
+        @field:Nullable
+        val folderId: Long?,
+    )
 
     @Schema(name = "DeletePhotosRequest")
     data class DeletePhotos(
