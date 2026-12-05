@@ -25,6 +25,8 @@ object PoseResponse {
         data class Item(
             @field:Schema(description = "포즈 ID", example = "1")
             val poseId: Long,
+            @field:Schema(description = "스토리지 키", example = "pose/0f8c2a4e-1b7d-4c39-9a51-2d6e8f3b7c10.jpg")
+            val storageKey: String,
             @field:Schema(description = "인원 수", example = "ONE")
             val headCount: HeadCount,
             @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")
@@ -52,6 +54,8 @@ object PoseResponse {
     data class GetPose(
         @field:Schema(description = "포즈 ID", example = "1")
         val poseId: Long,
+        @field:Schema(description = "스토리지 키", example = "pose/0f8c2a4e-1b7d-4c39-9a51-2d6e8f3b7c10.jpg")
+        val storageKey: String,
         @field:Schema(description = "인원 수", example = "ONE")
         val headCount: HeadCount,
         @field:Schema(description = "사진 URL", example = "https://dev-yapp.suitestudy.com:4641/file/image/...")

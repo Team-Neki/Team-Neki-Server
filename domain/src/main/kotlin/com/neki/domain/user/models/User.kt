@@ -71,6 +71,9 @@ class User(
         this.oid = null
     }
 
+    /** 탈퇴하면 oid 를 지운다 (withdraw). countActiveUsers 와 같은 기준 */
+    fun isWithdrawn(): Boolean = oid == null
+
     fun hasRole(role: RoleType): Boolean = roles.split(',').any { it.trim() == role.role }
 }
 

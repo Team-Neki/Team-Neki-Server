@@ -4,6 +4,7 @@ import com.neki.domain.map.models.Brand
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.ShareLink
 import com.neki.domain.photo.models.FavoritePhoto
 import com.neki.domain.photo.models.Folder
 import com.neki.domain.photo.models.PhotoImage
@@ -22,6 +23,7 @@ import com.neki.domain.user.models.ProviderType
 import com.neki.domain.user.models.RoleType
 import com.neki.domain.user.models.User
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 // ── User ─────────────────────────────────────────────────────────────────────
 
@@ -201,4 +203,21 @@ fun aBrand(
     code = code,
     mediaId = mediaId,
     exposeToMap = exposeToMap,
+)
+
+// ── ShareLink ─────────────────────────────────────────────────────────────────
+
+/** expiresAt 은 ShareLink.issue() 와 같이 초 단위로 자른다 (X-Share-Expires-At 은 소수 초 없이 나간다) */
+fun aShareLink(
+    id: Long? = null,
+    token: String = "a".repeat(43),
+    userId: Long = 1L,
+    storageKey: String = "photo-booth/share-test.jpg",
+    expiresAt: LocalDateTime = LocalDateTime.now().plusDays(7),
+): ShareLink = ShareLink(
+    id = id,
+    token = token,
+    userId = userId,
+    storageKey = storageKey,
+    expiresAt = expiresAt.truncatedTo(ChronoUnit.SECONDS),
 )
