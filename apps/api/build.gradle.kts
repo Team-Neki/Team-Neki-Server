@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":modules:kakao"))
     implementation(project(":modules:postgres"))
     implementation(project(":modules:jasypt"))
+    // staging·prod 의 FlywayMigrationStrategy 가 Flyway 타입을 직접 참조한다 (modules:postgres 는 implementation 이라 전이되지 않음)
+    implementation("org.flywaydb:flyway-core")
     implementation(project(":modules:apple"))
     implementation(project(":modules:firebase"))
 
