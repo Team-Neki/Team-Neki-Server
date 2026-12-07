@@ -61,7 +61,7 @@ class ManualPhotoBoothService(private val manualPhotoBoothRepository: ManualPhot
         return geometryFactory.createPoint(Coordinate(longitude, latitude))
     }
 
-    private fun getManualPhotoBooth(id: Long): ManualPhotoBooth =
+    fun getManualPhotoBooth(id: Long): ManualPhotoBooth =
         manualPhotoBoothRepository.findById(id) ?: throw BusinessException(ResultCode.NOT_FOUND)
 
     companion object {
