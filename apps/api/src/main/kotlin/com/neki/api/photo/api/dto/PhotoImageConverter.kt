@@ -31,6 +31,13 @@ object PhotoImageConverter {
             favorite = request.favorite ?: false,
         )
 
+        fun toSaveSharedPhotoCommand(userId: Long, request: PhotoImageRequest.SaveSharedPhoto) =
+            PhotoImageCommand.SaveSharedPhoto(
+                userId = userId,
+                token = request.token!!,
+                folderId = request.folderId,
+            )
+
         fun toGetPhotosQuery(
             userId: Long,
             folderId: Long?,
