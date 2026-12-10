@@ -24,6 +24,9 @@ import kotlin.system.exitProcess
 // apps/api 에만 있는 CorsConfigurationSource 를 요구하고, modules 의 aws/redis/firebase 연결 설정이
 // 각자의 yaml 과 외부 시스템을 요구해 기동이 깨진다.
 // searchIndexJob 이 쓰는 search 도메인과 map 의 persist 어댑터(BrandRepository)만 더 스캔한다.
+// notificationPush 잡(⑤)이 쓰는 notification 도메인 전체(persist 어댑터, FCM 어댑터)도 스캔한다.
+// FCM 어댑터는 FirebaseMessaging 이 없으면 호출 시점에 PUSH_NOT_CONFIGURED 를 던지므로 기동에는 영향이 없다.
+// Firebase 연결 설정(com.neki.config.firebase) 은 잡을 붙일 때 추가한다.
 @SpringBootApplication(
     scanBasePackages = [
         "com.neki.batch",
@@ -32,6 +35,7 @@ import kotlin.system.exitProcess
         "com.neki.config.jasypt",
         "com.neki.domain.search",
         "com.neki.domain.map.infra.persist",
+        "com.neki.domain.notification",
     ],
     exclude = [
         // :domain 의 spring-security 가 runtime classpath 에 전이로 올라온다. 쓰지 않으므로 기본 사용자 생성을 막는다
