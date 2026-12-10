@@ -3,6 +3,7 @@ package com.neki.domain.photo.repository
 import com.neki.core.domain.vo.SortOrder
 import com.neki.domain.photo.models.PhotoImage
 import com.neki.domain.photo.models.PhotoWithFavorite
+import java.time.LocalDateTime
 
 /**
  * fileName       : PhotoImageRepository
@@ -52,6 +53,22 @@ interface PhotoImageRepository {
     fun countOwnedPhotos(userId: Long, folderId: Long?): Long
 
     fun countOwnedFavoritePhotos(userId: Long): Long
+
+    /**
+     * userIds 중 [start, endExclusive) 에 올린 사진이 있는 user_id. 삭제된 사진은 제외한다.
+     * userIds 는 IN 바인드 파라미터가 되므로 호출부 페이지 크기가 PostgreSQL 파라미터 한도(32767) 를 넘지 않게 한다.
+     */
+    fun findUserIdsUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Set<Long>
+
+    /**
+     * userIds 마다 마지막 업로드 시각. 삭제된 사진은 제외하고, 사진이 없는 유저는 키가 없다.
+     * userIds 는 IN 바인드 파라미터가 되므로 호출부 페이지 크기가 PostgreSQL 파라미터 한도(32767) 를 넘지 않게 한다.
+     */
+    fun findLastUploadedAtByUserIds(userIds: Collection<Long>): Map<Long, LocalDateTime>
 
     /**
      * 삭제
