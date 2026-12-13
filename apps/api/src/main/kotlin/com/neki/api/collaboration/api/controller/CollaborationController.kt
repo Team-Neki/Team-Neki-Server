@@ -41,9 +41,12 @@ class CollaborationController(
         description = """
             콜라보 목록에서 쓸 브랜드·상태 칩을 조회합니다. filterGroup 은 목록 API 와 같습니다.
 
-            * brandFilter 는 filterGroup 의 다른 필터(상태·제외 콜라보)를 적용한 목록에 실제로 있는 브랜드만, 브랜드 ID 순입니다
-            * count 는 그 브랜드의 콜라보 수입니다. brandFilter.brands 를 주면 그 브랜드만 집계합니다
-            * statusFilter 는 항상 ONGOING, UPCOMING, END 셋입니다
+            칩마다 자기 필터만 빼고 나머지 필터를 적용해 셉니다. 무엇을 골라도 다른 선택지가 사라지지 않고,
+            count 는 그 칩을 눌렀을 때(기존 선택에 더했을 때) 목록 건수입니다.
+
+            * brandFilter: brandFilter 는 무시하고 상태·제외 콜라보만 적용합니다. 1건 이상인 브랜드만, 브랜드 ID 순입니다
+            * statusFilter: statusFilter 는 무시하고 브랜드·제외 콜라보만 적용합니다. 항상 ONGOING, UPCOMING, END 셋이며 count 가 0 일 수 있습니다
+            * sortFilter 는 집계에 영향이 없습니다
             * 브랜드 이미지는 내려주지 않습니다. 브랜드 전체 조회의 값을 id 로 매칭해 재사용하세요
             """,
     )
