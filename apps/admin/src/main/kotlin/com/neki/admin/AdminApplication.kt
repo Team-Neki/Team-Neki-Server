@@ -4,8 +4,10 @@ import com.neki.config.aws.S3Properties
 import com.neki.domain.map.infra.persist.BrandReferenceRepositoryAdapter
 import com.neki.domain.map.infra.persist.BrandRepositoryAdapter
 import com.neki.domain.map.infra.persist.ManualPhotoBoothRepositoryAdapter
+import com.neki.domain.map.infra.persist.PhotoBoothRepositoryAdapter
 import com.neki.domain.map.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.map.infra.persist.jpa.ManualPhotoBoothQueryRepository
+import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
 import com.neki.domain.media.infra.persist.MediaRepositoryAdapter
 import com.neki.domain.media.infra.storage.fake.FakeMediaStorageConfig
 import com.neki.domain.media.infra.storage.s3.S3MediaStorageAdapterConfig
@@ -56,6 +58,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
     BrandReferenceRepositoryAdapter::class,
     ManualPhotoBoothRepositoryAdapter::class,
     ManualPhotoBoothQueryRepository::class,
+    PhotoBoothRepositoryAdapter::class,
+    PhotoBoothQueryRepository::class,
     PoseRepositoryAdapter::class,
     PosesQueryRepository::class,
 )
