@@ -1,0 +1,97 @@
+package com.neki.api.collaboration.api.dto
+
+import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDateTime
+
+/**
+ * fileName       : CollaborationResponse
+ * author         : koo
+ * date           : 2026. 12. 13. 오후 10:49
+ * description    : 콜라보 목록·필터·상세 응답 DTO
+ */
+object CollaborationResponse {
+
+    @Schema(name = "CollaborationFilterResponse")
+    data class GetFilter(val brandFilter: List<BrandFilter>, val statusFilter: List<StatusFilter>) {
+        @Schema(name = "CollaborationBrandFilterInfo")
+        data class BrandFilter(
+            @field:Schema(description = "브랜드 ID", example = "1")
+            val id: Long,
+            @field:Schema(description = "브랜드 이름", example = "포토이즘")
+            val name: String,
+            @field:Schema(description = "필터를 적용한 목록 안의 해당 브랜드 콜라보 수", example = "3")
+            val count: Int,
+        )
+
+        @Schema(name = "CollaborationStatusFilterInfo")
+        data class StatusFilter(
+            @field:Schema(description = "상태", example = "ONGOING")
+            val type: StatusType,
+        )
+    }
+
+    @Schema(name = "CollaborationsResponse")
+    data class GetCollaborations(
+        val collaborations: List<Collaboration>,
+        @field:Schema(description = "다음 페이지 존재 여부", example = "true")
+        val hasNext: Boolean,
+    ) {
+        @Schema(name = "CollaborationInfo")
+        data class Collaboration(
+            @field:Schema(description = "콜라보 ID", example = "1")
+            val collaborationId: Long,
+            @field:Schema(description = "대표 이미지 URL")
+            val collaborationImageUrl: String,
+            @field:Schema(description = "콜라보 이름", example = "겨울 눈사람 한정 프레임")
+            val collaborationName: String,
+            @field:Schema(description = "브랜드 ID", example = "1")
+            val brandId: Long,
+            @field:Schema(description = "브랜드 이름", example = "포토이즘")
+            val brandName: String,
+            @field:Schema(description = "상태", example = "ONGOING")
+            val status: StatusType,
+            @field:Schema(description = "시작 일시. 모르면 null")
+            val startDate: LocalDateTime?,
+            @field:Schema(description = "종료 일시. 모르면 null")
+            val endDate: LocalDateTime?,
+            @field:Schema(description = "새 콜라보 여부(시작 7일 이내)", example = "true")
+            val isNew: Boolean,
+        )
+    }
+
+    @Schema(name = "CollaborationDetailResponse")
+    data class GetCollaboration(
+        val collaborationId: Long,
+        val collaborationImages: List<Image>,
+        val collaborationName: String,
+
+        val brandId: Long,
+        val brandImageUrl: String?,
+        val brandName: String,
+
+        val status: StatusType,
+        val startDate: LocalDateTime?,
+        val endDate: LocalDateTime?,
+
+        val isNew: Boolean,
+        val description: String?,
+
+        @field:Schema(description = "원문 링크. 없으면 null")
+        val sourceUrl: String?,
+        val sourceType: SourceType?,
+    ) {
+        @Schema(name = "CollaborationImageInfo")
+        data class Image(val imageUrl: String)
+
+        enum class SourceType {
+            WEB,
+            INSTAGRAM,
+        }
+    }
+
+    enum class StatusType {
+        ONGOING,
+        UPCOMING,
+        END,
+    }
+}
