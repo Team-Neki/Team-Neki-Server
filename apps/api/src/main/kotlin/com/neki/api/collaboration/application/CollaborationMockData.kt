@@ -40,7 +40,7 @@ internal object CollaborationMockData {
     }
 
     // TB_BRAND 초기 데이터(V3)와 같은 ID
-    private val brands: Map<Long, String> = mapOf(
+    val brands: Map<Long, String> = mapOf(
         1L to "포토이즘",
         2L to "인생네컷",
         3L to "포토그레이",
@@ -82,22 +82,10 @@ internal object CollaborationMockData {
 
     fun findById(id: Long): Item? = items().find { it.id == id }
 
-    /**
-     * filterGroup 을 적용하고 DEFAULT 정렬한다.
-     * 필터 API 는 칩마다 자기 필터만 빼고 세므로 applyBrand / applyStatus 로 그 필터를 끈다.
-     */
-    fun filter(
-        filterGroup: CollaborationRequest.FilterGroup,
-        now: LocalDateTime,
-        applyBrand: Boolean = true,
-        applyStatus: Boolean = true,
-    ): List<Item> {
-        val brandIds: Set<Long> = if (applyBrand) {
-            filterGroup.brandFilter?.brands.orEmpty().map { it.brandId }.toSet()
-        } else {
-            emptySet()
-        }
-        val status: StatusType? = if (applyStatus) filterGroup.statusFilter?.type else null
+    /** filterGroup 을 적용하고 DEFAULT 정렬한다. 필터끼리는 AND, 한 필터 안의 값끼리는 OR. */
+    fun filter(filterGroup: CollaborationRequest.FilterGroup, now: LocalDateTime): List<Item> {
+        val brandIds: Set<Long> = filterGroup.brandFilter?.brands.orEmpty().map { it.brandId }.toSet()
+        val statuses: Set<StatusType> = filterGroup.statusFilter?.statuses.orEmpty().map { it.type }.toSet()
         val exceptIds: Set<Long> = filterGroup.exceptCollaborationFilter?.collaborations.orEmpty()
             .map { it.collaborationId }
             .toSet()
@@ -106,7 +94,7 @@ internal object CollaborationMockData {
         return items()
             .filter { it.id !in exceptIds }
             .filter { brandIds.isEmpty() || it.brandId in brandIds }
-            .filter { status == null || it.status(now) == status }
+            .filter { statuses.isEmpty() || it.status(now) in statuses }
             .sortedWith(
                 compareBy<Item> { statusOrder.indexOf(it.status(now)) }
                     .thenByDescending { it.startDate }
