@@ -19,7 +19,7 @@ object CollaborationResponse {
             val id: Long,
             @field:Schema(description = "브랜드 이름", example = "포토이즘")
             val name: String,
-            @field:Schema(description = "필터를 적용한 목록 안의 해당 브랜드 콜라보 수", example = "3")
+            @field:Schema(description = "브랜드 필터만 빼고 나머지 필터를 적용한 해당 브랜드 콜라보 수", example = "3")
             val count: Int,
         )
 
@@ -27,6 +27,8 @@ object CollaborationResponse {
         data class StatusFilter(
             @field:Schema(description = "상태", example = "ONGOING")
             val type: StatusType,
+            @field:Schema(description = "상태 필터만 빼고 나머지 필터를 적용한 해당 상태 콜라보 수. 0 일 수 있음", example = "5")
+            val count: Int,
         )
     }
 

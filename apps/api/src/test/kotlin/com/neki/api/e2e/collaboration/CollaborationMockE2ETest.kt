@@ -83,12 +83,19 @@ class CollaborationMockE2ETest : E2ETestBase() {
     }
 
     @Test
-    @DisplayName("필터 - 브랜드 count 합이 같은 필터의 목록 건수와 같다")
+    @DisplayName("필터 - 칩마다 자기 필터만 빼고 센다")
     fun filterCounts() {
-        post("/api/v1/collaborations/filter", """{"filterGroup": {"statusFilter": {"type": "END"}}}""")
+        // 포토이즘(1) + 종료: 브랜드 칩은 브랜드 필터를 무시하고 종료만, 상태 칩은 상태 필터를 무시하고 포토이즘만 센다
+        post(
+            "/api/v1/collaborations/filter",
+            """{"filterGroup": {"brandFilter": {"brands": [{"brandId": 1}]}, "statusFilter": {"type": "END"}}}""",
+        )
+            .body("data.brandFilter.id", equalTo(listOf(3, 4, 5)))
             .body("data.brandFilter.count.sum()", equalTo(7))
-            .body("data.statusFilter", hasSize<Any>(3))
+            .body("data.statusFilter.type", equalTo(listOf("ONGOING", "UPCOMING", "END")))
+            .body("data.statusFilter.count", equalTo(listOf(4, 1, 0)))
 
+        // 브랜드 칩 count 합 = 브랜드 필터 없이 같은 상태로 조회한 목록 건수
         post("/api/v1/collaborations?size=100", """{"filterGroup": {"statusFilter": {"type": "END"}}}""")
             .body("data.collaborations", hasSize<Any>(7))
     }

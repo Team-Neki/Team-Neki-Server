@@ -82,9 +82,22 @@ internal object CollaborationMockData {
 
     fun findById(id: Long): Item? = items().find { it.id == id }
 
-    /** brandFilter 를 뺀 나머지 필터를 적용하고 DEFAULT 정렬한다. 필터 API 의 브랜드 집계도 이 결과를 쓴다. */
-    fun filterWithoutBrand(filterGroup: CollaborationRequest.FilterGroup, now: LocalDateTime): List<Item> {
-        val status: StatusType? = filterGroup.statusFilter?.type
+    /**
+     * filterGroup 을 적용하고 DEFAULT 정렬한다.
+     * 필터 API 는 칩마다 자기 필터만 빼고 세므로 applyBrand / applyStatus 로 그 필터를 끈다.
+     */
+    fun filter(
+        filterGroup: CollaborationRequest.FilterGroup,
+        now: LocalDateTime,
+        applyBrand: Boolean = true,
+        applyStatus: Boolean = true,
+    ): List<Item> {
+        val brandIds: Set<Long> = if (applyBrand) {
+            filterGroup.brandFilter?.brands.orEmpty().map { it.brandId }.toSet()
+        } else {
+            emptySet()
+        }
+        val status: StatusType? = if (applyStatus) filterGroup.statusFilter?.type else null
         val exceptIds: Set<Long> = filterGroup.exceptCollaborationFilter?.collaborations.orEmpty()
             .map { it.collaborationId }
             .toSet()
@@ -92,6 +105,7 @@ internal object CollaborationMockData {
         // ponytail: sortFilter 는 DEFAULT 하나라 order 는 무시한다. 정렬 기준이 늘면 여기서 분기
         return items()
             .filter { it.id !in exceptIds }
+            .filter { brandIds.isEmpty() || it.brandId in brandIds }
             .filter { status == null || it.status(now) == status }
             .sortedWith(
                 compareBy<Item> { statusOrder.indexOf(it.status(now)) }
@@ -99,9 +113,6 @@ internal object CollaborationMockData {
                     .thenByDescending { it.id },
             )
     }
-
-    fun brandIds(filterGroup: CollaborationRequest.FilterGroup): Set<Long> =
-        filterGroup.brandFilter?.brands.orEmpty().map { it.brandId }.toSet()
 
     private fun seed(
         id: Long,

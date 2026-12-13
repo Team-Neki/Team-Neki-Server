@@ -19,9 +19,7 @@ class GetCollaborationsUseCase {
         size: Int,
     ): CollaborationResponse.GetCollaborations {
         val now: LocalDateTime = LocalDateTime.now()
-        val brandIds: Set<Long> = CollaborationMockData.brandIds(filterGroup)
-        val filtered: List<CollaborationMockData.Item> = CollaborationMockData.filterWithoutBrand(filterGroup, now)
-            .filter { brandIds.isEmpty() || it.brandId in brandIds }
+        val filtered: List<CollaborationMockData.Item> = CollaborationMockData.filter(filterGroup, now)
 
         val from: Int = page.toLong().times(size).coerceAtMost(filtered.size.toLong()).toInt()
         val to: Int = minOf(from + size, filtered.size)
