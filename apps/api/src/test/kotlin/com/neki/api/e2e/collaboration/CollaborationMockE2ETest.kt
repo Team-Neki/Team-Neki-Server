@@ -113,10 +113,10 @@ class CollaborationMockE2ETest : E2ETestBase() {
         """
 
         post("/api/v1/collaborations/filter", """{"filterGroup": $filterGroup}""")
-            .body("data.brandFilter.id", equalTo(listOf(1, 2, 3, 4, 5)))
-            .body("data.brandFilter.count", equalTo(listOf(5, 5, 0, 0, 0)))
+            .body("data.brandFilter.id", equalTo(listOf(1, 2, 3, 4, 5, 8)))
+            .body("data.brandFilter.count", equalTo(listOf(5, 5, 0, 0, 0, 0)))
             .body("data.statusFilter.type", equalTo(listOf("ONGOING", "UPCOMING", "END")))
-            .body("data.statusFilter.count", equalTo(listOf(8, 2, 0)))
+            .body("data.statusFilter.count", equalTo(listOf(9, 1, 0)))
 
         // 고른 칩들의 count 합 = 목록 건수
         post("/api/v1/collaborations", """{"filterGroup": $filterGroup, "size": 100}""")
@@ -135,6 +135,10 @@ class CollaborationMockE2ETest : E2ETestBase() {
             .body("data.collaborationId", equalTo(1))
             .body("data.brandName", equalTo("포토이즘"))
             .body("data.brandImageUrl", endsWith("/file/image/logo/PHOTOISM_LOGO_v2.png"))
+            .body(
+                "data.collaborationImages[0].imageUrl",
+                endsWith("/file/image/collaboration/mock/lovelive-superstar.jpg"),
+            )
             .body("data.sourceType", equalTo("INSTAGRAM"))
 
         RestAssured.given()
