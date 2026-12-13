@@ -3,6 +3,7 @@ package com.neki.api.collaboration.application
 import com.neki.api.collaboration.api.dto.CollaborationRequest
 import com.neki.api.collaboration.api.dto.CollaborationResponse
 import com.neki.core.annotation.UseCase
+import com.neki.core.properties.AppProperties
 import java.time.LocalDateTime
 
 /**
@@ -12,7 +13,7 @@ import java.time.LocalDateTime
  * description    : 콜라보 목록(PLP) 조회. 지금은 mock 데이터를 반환한다
  */
 @UseCase
-class GetCollaborationsUseCase {
+class GetCollaborationsUseCase(private val appProperties: AppProperties) {
     fun execute(
         filterGroup: CollaborationRequest.FilterGroup,
         page: Int,
@@ -32,6 +33,7 @@ class GetCollaborationsUseCase {
                     collaborationName = it.name,
                     brandId = it.brandId,
                     brandName = it.brandName,
+                    brandImageUrl = it.brandImageUrl(appProperties.server.url),
                     status = it.status(now),
                     startDate = it.startDate,
                     endDate = it.endDate,

@@ -4,6 +4,8 @@ import com.neki.api.e2e.E2ETestBase
 import com.neki.core.code.ResultCode
 import io.restassured.RestAssured
 import io.restassured.http.ContentType
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.endsWith
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.hasItem
@@ -55,6 +57,7 @@ class CollaborationMockE2ETest : E2ETestBase() {
         post("/api/v1/collaborations", """{"filterGroup": {}, "page": 0, "size": 10}""")
             .body("data.collaborations", hasSize<Any>(10))
             .body("data.hasNext", equalTo(true))
+            .body("data.collaborations.brandImageUrl", everyItem(containsString("/file/image/logo/")))
 
         post("/api/v1/collaborations", """{"filterGroup": {}, "page": 2, "size": 10}""")
             .body("data.collaborations", hasSize<Any>(5))
@@ -131,6 +134,7 @@ class CollaborationMockE2ETest : E2ETestBase() {
             .statusCode(200)
             .body("data.collaborationId", equalTo(1))
             .body("data.brandName", equalTo("포토이즘"))
+            .body("data.brandImageUrl", endsWith("/file/image/logo/PHOTOISM_LOGO_v2.png"))
             .body("data.sourceType", equalTo("INSTAGRAM"))
 
         RestAssured.given()
