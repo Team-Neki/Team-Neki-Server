@@ -17,7 +17,12 @@ object MapResult {
 
     // ── 지도 V2 (포토부스 키) ─────────────────────────────────────────────────
 
-    data class GetPolygonPhotoBooths(val photoBooths: List<PhotoBoothView>, val favoriteKeys: Set<PhotoBoothKey>)
+    /** distances 는 사용자 위치를 받았을 때만 채운다 */
+    data class GetPolygonPhotoBooths(
+        val photoBooths: List<PhotoBoothView>,
+        val distances: Map<PhotoBoothKey, Int>,
+        val favoriteKeys: Set<PhotoBoothKey>,
+    )
 
     data class GetPointPhotoBooths(val photoBooths: List<PhotoBoothWithDistance>, val favoriteKeys: Set<PhotoBoothKey>)
 
