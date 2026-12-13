@@ -8,6 +8,7 @@ import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.everyItem
 import org.hamcrest.Matchers.hasItem
 import org.hamcrest.Matchers.hasSize
+import org.hamcrest.Matchers.isOneOf
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -49,55 +50,74 @@ class CollaborationMockE2ETest : E2ETestBase() {
         .body("resultCode", equalTo(ResultCode.SUCCESS.code))
 
     @Test
-    @DisplayName("목록 - 페이지를 나눠 주고 마지막 페이지면 hasNext 가 false")
+    @DisplayName("목록 - body 의 page, size 로 페이지를 나누고 마지막 페이지면 hasNext 가 false")
     fun pagination() {
-        post("/api/v1/collaborations?page=0&size=10", """{"filterGroup": {}}""")
+        post("/api/v1/collaborations", """{"filterGroup": {}, "page": 0, "size": 10}""")
             .body("data.collaborations", hasSize<Any>(10))
             .body("data.hasNext", equalTo(true))
 
-        post("/api/v1/collaborations?page=2&size=10", """{"filterGroup": {}}""")
+        post("/api/v1/collaborations", """{"filterGroup": {}, "page": 2, "size": 10}""")
             .body("data.collaborations", hasSize<Any>(5))
             .body("data.hasNext", equalTo(false))
 
-        post("/api/v1/collaborations?page=3&size=10", """{"filterGroup": {}}""")
+        post("/api/v1/collaborations", """{"filterGroup": {}, "page": 3, "size": 10}""")
             .body("data.collaborations", hasSize<Any>(0))
             .body("data.hasNext", equalTo(false))
+
+        // 생략하면 page 0, size 20
+        post("/api/v1/collaborations", """{"filterGroup": {}}""")
+            .body("data.collaborations", hasSize<Any>(20))
     }
 
     @Test
-    @DisplayName("목록 - 브랜드·상태·제외 필터를 함께 적용한다")
+    @DisplayName("목록 - size 가 범위를 벗어나면 D-01")
+    fun invalidSize() {
+        RestAssured.given()
+            .header("Authorization", "Bearer $accessToken")
+            .contentType(ContentType.JSON)
+            .body("""{"filterGroup": {}, "size": 101}""")
+            .`when`()
+            .post("/api/v1/collaborations")
+            .then()
+            .body("resultCode", equalTo(ResultCode.INVALID_PARAMETER.code))
+    }
+
+    @Test
+    @DisplayName("목록 - 필터끼리는 AND, 한 필터 안에서는 OR")
     fun filters() {
         post(
-            "/api/v1/collaborations?size=100",
+            "/api/v1/collaborations",
             """
             {"filterGroup": {
-                "brandFilter": {"brands": [{"brandId": 1}]},
-                "statusFilter": {"type": "ONGOING"},
+                "brandFilter": {"brands": [{"brandId": 1}, {"brandId": 2}]},
+                "statusFilter": {"statuses": [{"type": "ONGOING"}, {"type": "UPCOMING"}]},
                 "exceptCollaborationFilter": {"collaborations": [{"collaborationId": 1}]}
-            }}
+            }, "size": 100}
             """,
         )
-            .body("data.collaborations.brandId", everyItem(equalTo(1)))
-            .body("data.collaborations.status", everyItem(equalTo("ONGOING")))
+            .body("data.collaborations", hasSize<Any>(9))
+            .body("data.collaborations.brandId", everyItem(isOneOf(1, 2)))
+            .body("data.collaborations.status", everyItem(isOneOf("ONGOING", "UPCOMING")))
             .body("data.collaborations.collaborationId", not(hasItem(1)))
     }
 
     @Test
-    @DisplayName("필터 - 칩마다 자기 필터만 빼고 센다")
+    @DisplayName("필터 - 현재 목록 안에서 세고 0건인 칩도 내려준다")
     fun filterCounts() {
-        // 포토이즘(1) + 종료: 브랜드 칩은 브랜드 필터를 무시하고 종료만, 상태 칩은 상태 필터를 무시하고 포토이즘만 센다
-        post(
-            "/api/v1/collaborations/filter",
-            """{"filterGroup": {"brandFilter": {"brands": [{"brandId": 1}]}, "statusFilter": {"type": "END"}}}""",
-        )
-            .body("data.brandFilter.id", equalTo(listOf(3, 4, 5)))
-            .body("data.brandFilter.count.sum()", equalTo(7))
-            .body("data.statusFilter.type", equalTo(listOf("ONGOING", "UPCOMING", "END")))
-            .body("data.statusFilter.count", equalTo(listOf(4, 1, 0)))
+        val filterGroup = """
+            {"brandFilter": {"brands": [{"brandId": 1}, {"brandId": 2}]},
+             "statusFilter": {"statuses": [{"type": "ONGOING"}, {"type": "UPCOMING"}]}}
+        """
 
-        // 브랜드 칩 count 합 = 브랜드 필터 없이 같은 상태로 조회한 목록 건수
-        post("/api/v1/collaborations?size=100", """{"filterGroup": {"statusFilter": {"type": "END"}}}""")
-            .body("data.collaborations", hasSize<Any>(7))
+        post("/api/v1/collaborations/filter", """{"filterGroup": $filterGroup}""")
+            .body("data.brandFilter.id", equalTo(listOf(1, 2, 3, 4, 5)))
+            .body("data.brandFilter.count", equalTo(listOf(5, 5, 0, 0, 0)))
+            .body("data.statusFilter.type", equalTo(listOf("ONGOING", "UPCOMING", "END")))
+            .body("data.statusFilter.count", equalTo(listOf(8, 2, 0)))
+
+        // 고른 칩들의 count 합 = 목록 건수
+        post("/api/v1/collaborations", """{"filterGroup": $filterGroup, "size": 100}""")
+            .body("data.collaborations", hasSize<Any>(10))
     }
 
     @Test

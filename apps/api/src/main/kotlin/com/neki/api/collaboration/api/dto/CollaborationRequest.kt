@@ -3,6 +3,8 @@ package com.neki.api.collaboration.api.dto
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 
 /**
  * fileName       : CollaborationRequest
@@ -18,7 +20,7 @@ object CollaborationRequest {
         example = """
             {
                 "filterGroup": {
-                    "statusFilter": { "type": "ONGOING" }
+                    "statusFilter": { "statuses": [{ "type": "ONGOING" }] }
                 }
             }
         """,
@@ -35,10 +37,12 @@ object CollaborationRequest {
         example = """
             {
                 "filterGroup": {
-                    "brandFilter": { "brands": [{ "brandId": 1 }] },
-                    "statusFilter": { "type": "ONGOING" },
+                    "brandFilter": { "brands": [{ "brandId": 1 }, { "brandId": 2 }] },
+                    "statusFilter": { "statuses": [{ "type": "ONGOING" }, { "type": "UPCOMING" }] },
                     "sortFilter": { "type": "DEFAULT" }
-                }
+                },
+                "page": 0,
+                "size": 20
             }
         """,
     )
@@ -46,9 +50,21 @@ object CollaborationRequest {
         @field:Schema(description = "필터 그룹. 필수이며 필터를 안 걸려면 {} 를 보냅니다")
         @field:Valid
         val filterGroup: FilterGroup,
+
+        @field:Schema(description = "페이지 번호. 0부터 시작", example = "0", defaultValue = "0")
+        @field:Min(value = 0, message = "page는 0 이상이어야 합니다.")
+        val page: Int = 0,
+
+        @field:Schema(description = "페이지 크기. 1~100", example = "20", defaultValue = "20")
+        @field:Min(value = 1, message = "size는 1 이상이어야 합니다.")
+        @field:Max(value = 100, message = "size는 100 이하여야 합니다.")
+        val size: Int = 20,
     )
 
-    @Schema(name = "CollaborationFilterGroupRequest", description = "콜라보 목록·필터 공통 필터 그룹")
+    @Schema(
+        name = "CollaborationFilterGroupRequest",
+        description = "콜라보 목록·필터 공통 필터 그룹. 필터끼리는 AND, 한 필터 안의 값끼리는 OR 로 적용합니다",
+    )
     data class FilterGroup(
         @field:Schema(description = "브랜드 필터. 없으면 모든 브랜드")
         @field:Valid
@@ -69,7 +85,7 @@ object CollaborationRequest {
         @Schema(name = "CollaborationBrandFilterRequest")
         data class BrandFilter(
             @field:Schema(
-                description = "브랜드 목록. null 또는 [] 이면 모든 브랜드",
+                description = "브랜드 목록. 여러 개면 OR. null 또는 [] 이면 모든 브랜드",
                 example = """[{"brandId": 1}, {"brandId": 2}]""",
             )
             val brands: List<Brand>? = null,
@@ -83,9 +99,18 @@ object CollaborationRequest {
 
         @Schema(name = "CollaborationStatusFilterRequest")
         data class StatusFilter(
-            @field:Schema(description = "상태", example = "ONGOING")
-            val type: CollaborationResponse.StatusType,
-        )
+            @field:Schema(
+                description = "상태 목록. 여러 개면 OR. null 또는 [] 이면 모든 상태",
+                example = """[{"type": "ONGOING"}, {"type": "UPCOMING"}]""",
+            )
+            val statuses: List<Status>? = null,
+        ) {
+            @Schema(name = "CollaborationStatusRequest")
+            data class Status(
+                @field:Schema(description = "상태", example = "ONGOING")
+                val type: CollaborationResponse.StatusType,
+            )
+        }
 
         @Schema(name = "CollaborationExceptCollaborationFilterRequest")
         data class ExceptCollaborationFilter(
