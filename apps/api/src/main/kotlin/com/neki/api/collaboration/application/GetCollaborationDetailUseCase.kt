@@ -22,7 +22,9 @@ class GetCollaborationDetailUseCase(private val appProperties: AppProperties) {
 
         return CollaborationResponse.GetCollaboration(
             collaborationId = item.id,
-            collaborationImages = item.imageUrls().map { CollaborationResponse.GetCollaboration.Image(it) },
+            collaborationImages = item.imageUrls(appProperties.server.url).map {
+                CollaborationResponse.GetCollaboration.Image(it)
+            },
             collaborationName = item.name,
             brandId = item.brandId,
             brandImageUrl = item.brandImageUrl(appProperties.server.url),

@@ -29,7 +29,7 @@ class GetCollaborationsUseCase(private val appProperties: AppProperties) {
             collaborations = filtered.subList(from, to).map {
                 CollaborationResponse.GetCollaborations.Collaboration(
                     collaborationId = it.id,
-                    collaborationImageUrl = it.imageUrls().first(),
+                    collaborationImageUrl = it.imageUrls(appProperties.server.url).first(),
                     collaborationName = it.name,
                     brandId = it.brandId,
                     brandName = it.brandName,

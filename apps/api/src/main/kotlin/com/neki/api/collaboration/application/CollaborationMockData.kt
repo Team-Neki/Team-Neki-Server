@@ -23,7 +23,7 @@ internal object CollaborationMockData {
         val brandLogoKey: String,
         val startDate: LocalDateTime?,
         val endDate: LocalDateTime?,
-        val imageCount: Int,
+        val imageKeys: List<String>,
         val description: String?,
         val sourceUrl: String?,
         val sourceType: SourceType?,
@@ -37,7 +37,9 @@ internal object CollaborationMockData {
         fun isNew(now: LocalDateTime): Boolean =
             startDate != null && !now.isBefore(startDate) && now.isBefore(startDate.plusDays(7))
 
-        fun imageUrls(): List<String> = (1..imageCount).map { "https://picsum.photos/seed/neki-collab-$id-$it/600/800" }
+        /** stg S3 의 디자인 이미지를 /file/image 로 내려준다. 이미지가 없는 브랜드는 picsum 임시 이미지 */
+        fun imageUrls(serverUrl: String): List<String> = imageKeys.map { "$serverUrl/file/image/$it" }
+            .ifEmpty { (1..(id % 3 + 1)).map { "https://picsum.photos/seed/neki-collab-$id-$it/600/800" } }
 
         /** 브랜드 전체 조회와 같은 /file/image 경로. 로고 키는 stg S3 기준 */
         fun brandImageUrl(serverUrl: String): String = "$serverUrl/file/image/$brandLogoKey"
@@ -50,6 +52,19 @@ internal object CollaborationMockData {
         3L to "logo/PHOTOGRAY_LOGO_v2.png",
         4L to "logo/PHOTOSIGNATURE_LOGO_v2.png",
         5L to "logo/HARUFILM_LOGO_v2.png",
+        8L to "logo/MONO_MANSION_LOGO_v2.png",
+    )
+
+    // 기획 디자인(콜라보 탭)의 이미지를 stg S3 collaboration/mock/ 에 올려 두었다. 브랜드별로 돌려 쓴다
+    private val brandImageKeys: Map<Long, List<String>> = mapOf(
+        1L to listOf("collaboration/mock/lovelive-superstar.jpg", "collaboration/mock/sulbing.jpg"),
+        2L to listOf(
+            "collaboration/mock/orix-buffaloes.jpg",
+            "collaboration/mock/cut-four-cut-season2.jpg",
+            "collaboration/mock/name-four-cut-season2.jpg",
+        ),
+        3L to listOf("collaboration/mock/kcon-la-2026.jpg"),
+        8L to listOf("collaboration/mock/bonobono.jpg"),
     )
 
     val brands: Map<Long, String> = mapOf(
@@ -58,18 +73,20 @@ internal object CollaborationMockData {
         3L to "포토그레이",
         4L to "포토시그니처",
         5L to "하루필름",
+        8L to "모노맨션",
     )
 
     // 매 호출마다 오늘 기준으로 다시 만든다. 서버가 오래 떠 있어도 상태 분포가 유지된다
     private fun items(): List<Item> = listOf(
-        // id, brandId, 이름, 시작(오늘 기준 일), 종료(오늘 기준 일), 원문
-        seed(1, 1, "겨울 눈사람 한정 프레임", -3, 25, SourceType.INSTAGRAM),
-        seed(2, 2, "크리스마스 트리 프레임", -10, 14, SourceType.WEB),
-        seed(3, 3, "흑백 필름 아티스트 콜라보", -20, 40, SourceType.INSTAGRAM),
-        seed(4, 4, "연말 파티 스티커 프레임", -1, 20, SourceType.INSTAGRAM),
-        seed(5, 5, "신년 해돋이 프레임", 5, 35, SourceType.WEB),
-        seed(6, 1, "캐릭터 일러스트 작가 콜라보", 12, 60, SourceType.INSTAGRAM),
-        seed(7, 2, "밸런타인 하트 프레임", 30, 75, null),
+        // id, brandId, 이름, 시작(오늘 기준 일), 종료(오늘 기준 일), 원문, 대표 이미지
+        // 1~7 은 기획 디자인의 콜라보. 날짜는 진행 중·NEW·곧 종료·예정·종료가 고루 나오게 잡았다
+        seed(1, 1, "포토이즘 × 러브라이브! 슈퍼스타!!", -3, 25, SourceType.INSTAGRAM, "collaboration/mock/lovelive-superstar.jpg"),
+        seed(2, 2, "인생네컷 × 오릭스 버팔로즈", -40, null, SourceType.INSTAGRAM, "collaboration/mock/orix-buffaloes.jpg"),
+        seed(3, 2, "인생네컷 절단네컷 시즌2", -2, 30, SourceType.INSTAGRAM, "collaboration/mock/cut-four-cut-season2.jpg"),
+        seed(4, 3, "포토그레이 × KCON LA 2026", -20, 3, SourceType.WEB, "collaboration/mock/kcon-la-2026.jpg"),
+        seed(5, 1, "포토이즘 × 설빙 한정판 프레임", 5, 35, SourceType.INSTAGRAM, "collaboration/mock/sulbing.jpg"),
+        seed(6, 2, "인생네컷 이름네컷 시즌2", -60, -10, SourceType.WEB, "collaboration/mock/name-four-cut-season2.jpg"),
+        seed(7, 8, "모노맨션 × 보노보노 스페셜 프레임", -1, 20, SourceType.INSTAGRAM, "collaboration/mock/bonobono.jpg"),
         seed(8, 3, "가을 단풍 프레임", -60, -10, SourceType.WEB),
         seed(9, 4, "할로윈 유령 프레임", -50, -40, SourceType.INSTAGRAM),
         seed(10, 5, "여름 바다 프레임", -150, -100, SourceType.WEB),
@@ -121,8 +138,11 @@ internal object CollaborationMockData {
         startOffsetDays: Long?,
         endOffsetDays: Long?,
         sourceType: SourceType?,
+        mainImageKey: String? = null,
     ): Item {
         val today: LocalDate = LocalDate.now()
+        val pool: List<String> = brandImageKeys[brandId].orEmpty()
+        val main: String? = mainImageKey ?: pool.getOrNull((id % pool.size.coerceAtLeast(1)).toInt())
         return Item(
             id = id,
             name = name,
@@ -131,7 +151,7 @@ internal object CollaborationMockData {
             brandLogoKey = brandLogoKeys.getValue(brandId),
             startDate = startOffsetDays?.let { today.plusDays(it).atStartOfDay() },
             endDate = endOffsetDays?.let { today.plusDays(it).atTime(23, 59, 59) },
-            imageCount = (id % 3 + 1).toInt(),
+            imageKeys = listOfNotNull(main) + pool.filter { it != main },
             description = "${brands.getValue(brandId)} 에서 진행하는 $name 입니다.\n매장 키오스크에서 프레임을 선택해 촬영할 수 있어요.",
             sourceUrl = when (sourceType) {
                 SourceType.INSTAGRAM -> "https://www.instagram.com/p/mock$id/"
