@@ -4,6 +4,7 @@ import com.neki.api.collaboration.api.dto.CollaborationResponse
 import com.neki.core.annotation.UseCase
 import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
+import com.neki.core.properties.AppProperties
 import java.time.LocalDateTime
 
 /**
@@ -13,7 +14,7 @@ import java.time.LocalDateTime
  * description    : 콜라보 상세(PDP) 조회. 지금은 mock 데이터를 반환한다
  */
 @UseCase
-class GetCollaborationDetailUseCase {
+class GetCollaborationDetailUseCase(private val appProperties: AppProperties) {
     fun execute(collaborationId: Long): CollaborationResponse.GetCollaboration {
         val item: CollaborationMockData.Item = CollaborationMockData.findById(collaborationId)
             ?: throw BusinessException(ResultCode.NOT_FOUND)
@@ -24,7 +25,7 @@ class GetCollaborationDetailUseCase {
             collaborationImages = item.imageUrls().map { CollaborationResponse.GetCollaboration.Image(it) },
             collaborationName = item.name,
             brandId = item.brandId,
-            brandImageUrl = null,
+            brandImageUrl = item.brandImageUrl(appProperties.server.url),
             brandName = item.brandName,
             status = item.status(now),
             startDate = item.startDate,

@@ -20,6 +20,7 @@ internal object CollaborationMockData {
         val name: String,
         val brandId: Long,
         val brandName: String,
+        val brandLogoKey: String,
         val startDate: LocalDateTime?,
         val endDate: LocalDateTime?,
         val imageCount: Int,
@@ -37,9 +38,20 @@ internal object CollaborationMockData {
             startDate != null && !now.isBefore(startDate) && now.isBefore(startDate.plusDays(7))
 
         fun imageUrls(): List<String> = (1..imageCount).map { "https://picsum.photos/seed/neki-collab-$id-$it/600/800" }
+
+        /** 브랜드 전체 조회와 같은 /file/image 경로. 로고 키는 stg S3 기준 */
+        fun brandImageUrl(serverUrl: String): String = "$serverUrl/file/image/$brandLogoKey"
     }
 
     // TB_BRAND 초기 데이터(V3)와 같은 ID
+    private val brandLogoKeys: Map<Long, String> = mapOf(
+        1L to "logo/PHOTOISM_LOGO_v2.png",
+        2L to "logo/LIFEFOURCUTS_LOGO_v2.png",
+        3L to "logo/PHOTOGRAY_LOGO_v2.png",
+        4L to "logo/PHOTOSIGNATURE_LOGO_v2.png",
+        5L to "logo/HARUFILM_LOGO_v2.png",
+    )
+
     val brands: Map<Long, String> = mapOf(
         1L to "포토이즘",
         2L to "인생네컷",
@@ -116,6 +128,7 @@ internal object CollaborationMockData {
             name = name,
             brandId = brandId,
             brandName = brands.getValue(brandId),
+            brandLogoKey = brandLogoKeys.getValue(brandId),
             startDate = startOffsetDays?.let { today.plusDays(it).atStartOfDay() },
             endDate = endOffsetDays?.let { today.plusDays(it).atTime(23, 59, 59) },
             imageCount = (id % 3 + 1).toInt(),

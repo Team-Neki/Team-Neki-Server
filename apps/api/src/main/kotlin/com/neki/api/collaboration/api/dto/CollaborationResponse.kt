@@ -50,6 +50,11 @@ object CollaborationResponse {
             val brandId: Long,
             @field:Schema(description = "브랜드 이름", example = "포토이즘")
             val brandName: String,
+            @field:Schema(
+                description = "브랜드 로고 URL. 브랜드 전체 조회와 같은 /file/image 경로이며 로고가 없으면 null",
+                example = "https://dev-yapp.suitestudy.com:4641/file/image/logo/PHOTOISM_LOGO_v2.png",
+            )
+            val brandImageUrl: String?,
             @field:Schema(description = "상태", example = "ONGOING")
             val status: StatusType,
             @field:Schema(description = "시작 일시. 모르면 null")
@@ -68,6 +73,10 @@ object CollaborationResponse {
         val collaborationName: String,
 
         val brandId: Long,
+        @field:Schema(
+            description = "브랜드 로고 URL. 브랜드 전체 조회와 같은 /file/image 경로이며 로고가 없으면 null",
+            example = "https://dev-yapp.suitestudy.com:4641/file/image/logo/PHOTOISM_LOGO_v2.png",
+        )
         val brandImageUrl: String?,
         val brandName: String,
 
