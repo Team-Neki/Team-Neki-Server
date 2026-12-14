@@ -26,7 +26,7 @@ import java.time.LocalDate
  * date           : 2026. 12. 10.
  * description    : 정기 알림 1건 처리. 중복 판정 후 발송하고 notification_log 에 결과를 남기며,
  *                  성공 건만 TB_NOTIFICATION_HIST 에 best-effort 로 적재한다. 트랜잭션 경계는 호출자(Step 청크)가 소유한다.
- *                  ⑤ 에서 같은 notification 하위의 job/tasklet 이 이 서비스를 호출한다
+ *                  NotificationItemProcessor 가 prepare 를, NotificationStepConfig 의 writer 가 dispatch 를 호출한다
  */
 @Component
 class NotificationSendService(
@@ -82,7 +82,7 @@ class NotificationSendService(
 
     /**
      * PUSH_NOT_CONFIGURED 만 전파하고 그 밖의 Exception 은 FAILED 로 흡수한다. Error 는 흡수하지 않는다.
-     * 어댑터는 FirebaseMessagingException(-> PUSH_SEND_FAILED) 일 때만 토큰과 stacktrace 를 ERROR 로 남기므로,
+     * 어댑터는 FirebaseMessagingException(-> PUSH_SEND_FAILED) 일 때만 앞 8자로 마스킹한 토큰과 stacktrace 를 ERROR 로 남기므로,
      * 여기서는 PUSH_SEND_FAILED 는 요약만, 그 밖의 예외는 stacktrace 를 함께 남긴다. 토큰은 남기지 않는다.
      */
     private fun send(prepared: PreparedNotification): PushSendStatus = try {

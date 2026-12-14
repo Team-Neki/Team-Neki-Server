@@ -29,7 +29,7 @@ import org.springframework.test.context.ActiveProfiles
  * fileName       : NotificationJobPushNotConfiguredTest
  * author         : darren
  * date           : 2026. 12. 14.
- * description    : batch 는 아직 Firebase 를 스캔하지 않아 실제 FcmPushNotificationAdapter 가 PUSH_NOT_CONFIGURED 를 던진다.
+ * description    : test 프로필은 Firebase 키 위치를 없는 리소스로 두어(키 미마운트 상황) 실제 FcmPushNotificationAdapter 가 PUSH_NOT_CONFIGURED 를 던진다.
  *                  발송 대상이 있으면 첫 건에서 Job FAILED 이고 notification_log, hist 를 남기지 않는지 확인한다.
  *                  설정은 SearchIndexJobTest 와 같아 컨텍스트 캐시를 공유한다
  */

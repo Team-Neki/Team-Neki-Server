@@ -106,7 +106,7 @@ class NotificationHistBestEffortTest {
     @Test
     @DisplayName("Firebase 설정이 없는 실제 빈은 PUSH_NOT_CONFIGURED 를 전파하고 log 를 남기지 않는다")
     fun pushNotConfiguredWithRealBean() {
-        // given: batch 컨텍스트는 com.neki.config.firebase 를 스캔하지 않아 FirebaseMessaging 빈이 없다
+        // given: test 프로필은 Firebase 키 위치를 없는 리소스로 두어 FirebaseMessaging 빈이 없다
         val prepared: PreparedNotification = prepared(title = "주말 전 포토부스 확인하기")
 
         // when

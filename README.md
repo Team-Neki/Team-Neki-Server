@@ -103,6 +103,8 @@ PostgreSQL(5432), Redis(6379), LocalStack S3(4566)가 함께 올라옵니다.
 ./gradlew :apps:batch:bootRun --args="--spring.batch.job.name=searchIndexJob businessDate=2026-09-25"  # 배치 잡 1회 실행
 ```
 
+batch 는 `local` 프로파일에서 `modules/firebase/src/main/resources/firebase-service-account.json` 이 있으면 Firebase 를 켭니다. 이 상태로 알림 Job(weeklyReminderJob/weekendExploreJob/holidayExploreJob)을 실행하면 로컬 DB 의 수신 동의 토큰으로 실제 FCM 푸시가 나갑니다. 보내지 않으려면 `--firebase.credentials-location=classpath:none` 을 인자에 더합니다.
+
 루트에서 `./gradlew bootRun` 을 실행하면 두 앱이 함께 실행되므로 모듈을 지정합니다.
 `local` 프로파일이 기본으로 적용됩니다. 의존성별 설정은 `modules/{module}/src/main/resources/application-{module}.yaml` 에 프로파일 문서로 나뉘어 있습니다. 환경변수나 추가 설정이 필요한 경우 팀 노션을 참고하세요.
 
