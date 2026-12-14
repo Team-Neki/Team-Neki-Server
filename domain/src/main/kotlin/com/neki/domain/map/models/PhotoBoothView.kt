@@ -1,7 +1,14 @@
 package com.neki.domain.map.models
 
+import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Point
 import java.time.LocalDateTime
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * fileName       : PhotoBoothView
@@ -15,7 +22,23 @@ data class PhotoBoothView(
     val branchName: String,
     val address: String?,
     val location: Point,
-)
+) {
+    /**
+     * coordinate(경도 x, 위도 y)에서 이 부스까지의 거리(m). 검색 API 의 사용자 거리(search UserLocation)와 같은
+     * haversine(반지름 6,371km 구)이다. 도메인 간 import 를 피하려고 따로 둔다
+     */
+    fun distanceFrom(coordinate: Coordinate): Int {
+        val deltaLat: Double = Math.toRadians(location.y - coordinate.y)
+        val deltaLon: Double = Math.toRadians(location.x - coordinate.x)
+        val a: Double = sin(deltaLat / 2).pow(2) +
+            cos(Math.toRadians(coordinate.y)) * cos(Math.toRadians(location.y)) * sin(deltaLon / 2).pow(2)
+        return (2 * EARTH_RADIUS_METERS * asin(sqrt(a))).roundToInt()
+    }
+
+    companion object {
+        private const val EARTH_RADIUS_METERS = 6_371_000.0
+    }
+}
 
 /**
  * 기준 좌표로부터의 거리(m)를 함께 담은 포토부스(enriched) 조회 결과
