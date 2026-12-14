@@ -64,7 +64,7 @@ class CollaborationController(
             * filterGroup 은 필수입니다. 필터를 안 걸려면 {} 를 보냅니다
             * 필터끼리는 AND, 한 필터 안의 값끼리는 OR 입니다. 포토이즘·하루필름 + 진행 중 = (포토이즘 OR 하루필름) AND 진행 중
             * brandFilter.brands, statusFilter.statuses 가 null 또는 [] 이면 그 필터를 걸지 않습니다
-            * exceptCollaborationFilter 로 특정 콜라보를 뺍니다. 상세 화면 하단 목록에서 지금 콜라보를 뺄 때 씁니다
+            * excludeCollaborationFilter 로 특정 콜라보를 뺍니다. 상세 화면 하단 목록에서 지금 콜라보를 뺄 때 씁니다
             * 정렬은 진행 중 → 진행 예정 → 종료 순, 같은 상태면 시작일 최신 순입니다
             * page, size 는 body 로 받습니다. page 는 0부터(기본 0), size 는 1~100(기본 20) 이고 범위를 벗어나면 D-01 입니다.
               마지막 페이지면 hasNext 가 false 입니다

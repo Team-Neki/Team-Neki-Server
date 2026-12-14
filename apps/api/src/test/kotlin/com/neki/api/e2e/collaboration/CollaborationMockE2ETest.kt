@@ -94,7 +94,7 @@ class CollaborationMockE2ETest : E2ETestBase() {
             {"filterGroup": {
                 "brandFilter": {"brands": [{"brandId": 1}, {"brandId": 2}]},
                 "statusFilter": {"statuses": [{"type": "ONGOING"}, {"type": "UPCOMING"}]},
-                "exceptCollaborationFilter": {"collaborations": [{"collaborationId": 1}]}
+                "excludeCollaborationFilter": {"collaborations": [{"collaborationId": 1}]}
             }, "size": 100}
             """,
         )

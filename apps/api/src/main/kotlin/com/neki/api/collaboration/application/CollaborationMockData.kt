@@ -115,13 +115,13 @@ internal object CollaborationMockData {
     fun filter(filterGroup: CollaborationRequest.FilterGroup, now: LocalDateTime): List<Item> {
         val brandIds: Set<Long> = filterGroup.brandFilter?.brands.orEmpty().map { it.brandId }.toSet()
         val statuses: Set<StatusType> = filterGroup.statusFilter?.statuses.orEmpty().map { it.type }.toSet()
-        val exceptIds: Set<Long> = filterGroup.exceptCollaborationFilter?.collaborations.orEmpty()
+        val excludeIds: Set<Long> = filterGroup.excludeCollaborationFilter?.collaborations.orEmpty()
             .map { it.collaborationId }
             .toSet()
 
-        // ponytail: sortFilter 는 DEFAULT 하나라 order 는 무시한다. 정렬 기준이 늘면 여기서 분기
+        // ponytail: sortFilter 는 DEFAULT 하나뿐이라 분기하지 않는다. 정렬 기준이 늘면 여기서 분기
         return items()
-            .filter { it.id !in exceptIds }
+            .filter { it.id !in excludeIds }
             .filter { brandIds.isEmpty() || it.brandId in brandIds }
             .filter { statuses.isEmpty() || it.status(now) in statuses }
             .sortedWith(
