@@ -1,6 +1,5 @@
 package com.neki.api.collaboration.api.dto
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -76,7 +75,7 @@ object CollaborationRequest {
 
         @field:Schema(description = "제외할 콜라보 필터. 상세 화면 하단의 다른 콜라보 목록에서 지금 콜라보를 뺄 때 씁니다")
         @field:Valid
-        val exceptCollaborationFilter: ExceptCollaborationFilter? = null,
+        val excludeCollaborationFilter: ExcludeCollaborationFilter? = null,
 
         @field:Schema(description = "정렬 필터. 현재 DEFAULT 뿐이며 진행 중 → 진행 예정 → 종료 순, 같은 상태면 시작일 최신 순")
         @field:Valid
@@ -112,15 +111,15 @@ object CollaborationRequest {
             )
         }
 
-        @Schema(name = "CollaborationExceptCollaborationFilterRequest")
-        data class ExceptCollaborationFilter(
+        @Schema(name = "CollaborationExcludeCollaborationFilterRequest")
+        data class ExcludeCollaborationFilter(
             @field:Schema(
                 description = "제외할 콜라보 목록. null 또는 [] 이면 제외 없음",
                 example = """[{"collaborationId": 1}]""",
             )
             val collaborations: List<Collaboration>? = null,
         ) {
-            @Schema(name = "CollaborationExceptRequest")
+            @Schema(name = "CollaborationExcludeRequest")
             data class Collaboration(
                 @field:Schema(description = "콜라보 ID", example = "1")
                 val collaborationId: Long,
@@ -131,18 +130,9 @@ object CollaborationRequest {
         data class SortFilter(
             @field:Schema(description = "정렬 기준", example = "DEFAULT")
             val type: SortType = SortType.DEFAULT,
-
-            @field:Schema(description = "정렬 방향. 지정하지 않으면 필드를 생략합니다", example = "ASC")
-            @field:JsonInclude(JsonInclude.Include.NON_NULL)
-            val order: Order? = null,
         ) {
             enum class SortType {
                 DEFAULT,
-            }
-
-            enum class Order {
-                ASC,
-                DESC,
             }
         }
     }
