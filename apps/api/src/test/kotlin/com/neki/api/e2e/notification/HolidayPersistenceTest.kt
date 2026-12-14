@@ -26,7 +26,7 @@ import java.util.UUID
  * fileName       : HolidayPersistenceTest
  * author         : darren
  * date           : 2026. 12. 14.
- * description    : V56 TB_HOLIDAY 스키마 계약(UNIQUE, CHECK), 시드, HolidayRepository.findByNotifyDate 조회 규칙 검증
+ * description    : V56 TB_HOLIDAY 스키마 계약(UNIQUE, CHECK), 시드, HolidayRepository.findByNotifyDate/findLatestHolidayDate 조회 규칙 검증
  *   (Testcontainers + Flyway). E2ETestBase 가 매 테스트 전에 public 테이블을 비우므로 V56 시드는
  *   임시 스키마에서 V56 전체를 다시 실행해 검증한다.
  */
@@ -179,6 +179,25 @@ class HolidayPersistenceTest : E2ETestBase() {
         holidayRepository.findByNotifyDate(LocalDate.of(2026, 9, 29))!!.name shouldBe "추석"
         holidayRepository.findByNotifyDate(LocalDate.of(2026, 2, 22))!!.name shouldBe "삼일절"
         holidayRepository.findByNotifyDate(LocalDate.of(2026, 5, 12))!!.name shouldBe "어린이날"
+    }
+
+    @Test
+    @DisplayName("행이 없으면 findLatestHolidayDate 는 null 이다")
+    fun givenNoHoliday_whenFindLatestHolidayDate_thenNull() {
+        // when & then
+        holidayRepository.findLatestHolidayDate().shouldBeNull()
+    }
+
+    @Test
+    @DisplayName("findLatestHolidayDate 는 저장 순서와 무관하게 가장 늦은 holiday_date 다")
+    fun givenHolidays_whenFindLatestHolidayDate_thenLatestDate() {
+        // given
+        save(LocalDate.of(2026, 12, 25), name = "성탄절")
+        save(LocalDate.of(2027, 5, 13), name = "부처님오신날")
+        save(LocalDate.of(2027, 1, 1), name = "신정")
+
+        // when & then
+        holidayRepository.findLatestHolidayDate() shouldBe LocalDate.of(2027, 5, 13)
     }
 
     @Test

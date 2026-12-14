@@ -39,6 +39,8 @@ apps/api/src/main/kotlin/com/neki/api/<domain>/
 
 `infra/client`(교차 도메인 호출)만 apps/api 에 남습니다. domain 모듈이 apps/api 를 의존하면 순환 의존이 생기기 때문입니다. 자기 도메인 인터페이스(repository/external)만 구현하는 기술 어댑터(persist/cache/storage/security)는 인터페이스 옆에 두는 것이 자연스러워 domain 모듈로 옮겼습니다. 그 대가로 domain 모듈이 `modules:*`(postgres, redis, aws, discord, firebase)와 spring-security/oauth2-client 같은 기술 의존성을 갖게 되었습니다 — 도메인이 자기 애그리거트의 영속성·캐시·외부 저장소를 구현하는 데 필요한 만큼만 추가합니다.
 
+apps/batch 는 UseCase 가 없어 infra/client 어댑터가 provider 의 repository 포트를 직접 호출합니다 (예: `NotificationPhotoClient`). 소비 도메인 타입으로 반환하는 규칙은 같습니다.
+
 admin의 Google OIDC 로그인·인가·보안 응답은 `apps/admin`의 `auth/infra/security`에 둡니다. 도메인 인터페이스를 구현하는 어댑터가 아니라 admin 앱 하나만 쓰는 Spring Security 구성이므로, domain에 두면 `com.neki` 전체를 스캔하는 api에도 빈이 올라갑니다. 이 구현은 `AdminAccountService`를 직접 호출합니다. 사용자 영속성 구현체 `UserRepositoryAdapter`는 `domain/user/infra/persist`에 둡니다.
 
 ## 타입 소유권

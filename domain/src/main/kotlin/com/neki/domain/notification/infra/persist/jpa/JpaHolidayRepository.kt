@@ -13,4 +13,6 @@ import java.time.LocalDate
 interface JpaHolidayRepository : JpaRepository<Holiday, Long> {
 
     fun findAllByDateBetweenOrderByDateAscIdAsc(from: LocalDate, to: LocalDate): List<Holiday>
+
+    fun findFirstByOrderByDateDesc(): Holiday?
 }

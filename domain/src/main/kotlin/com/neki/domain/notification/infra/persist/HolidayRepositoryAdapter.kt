@@ -55,6 +55,8 @@ class HolidayRepositoryAdapter(private val jpaRepository: JpaHolidayRepository) 
         return matched.firstOrNull()
     }
 
+    override fun findLatestHolidayDate(): LocalDate? = jpaRepository.findFirstByOrderByDateDesc()?.date
+
     companion object {
         /** V56 ck_holiday_notify_offset_days 와 같아야 한다 */
         private const val MAX_OFFSET_DAYS: Long = 7L
