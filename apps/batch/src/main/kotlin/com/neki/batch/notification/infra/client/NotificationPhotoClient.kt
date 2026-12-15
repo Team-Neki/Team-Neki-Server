@@ -13,7 +13,7 @@ import java.time.LocalDateTime
  *   repository 포트(PhotoImageRepository)를 직접 호출한다(docs/layering-policy.md 의 apps/batch 예외).
  *   선례는 BuildSearchCardsTasklet 의 BrandRepository 직접 주입이다.
  *   반환은 소비 도메인 타입(Long, LocalDateTime)이라 provider 엔티티가 밖으로 나가지 않는다.
- *   userIds 는 동의자 한 페이지라 IN 파라미터는 NotificationStepConfig.PAGE_SIZE(100) 이하다.
+ *   userIds 는 동의자 한 페이지라 IN 파라미터는 NotificationReaderConfig.PAGE_SIZE(100) 이하다.
  */
 @Component
 class NotificationPhotoClient(private val photoImageRepository: PhotoImageRepository) : PhotoClient {

@@ -1,4 +1,4 @@
-package com.neki.batch.notification.step
+package com.neki.batch.notification.step.processor
 
 import com.neki.batch.notification.application.NotificationSendService
 import com.neki.domain.notification.models.NotificationType

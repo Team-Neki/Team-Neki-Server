@@ -1,4 +1,4 @@
-package com.neki.batch.notification.reader
+package com.neki.batch.notification.step.reader
 
 import com.neki.domain.notification.models.SendTarget
 import io.kotest.matchers.collections.shouldContainExactly

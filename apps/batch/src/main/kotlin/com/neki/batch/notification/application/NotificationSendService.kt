@@ -26,7 +26,7 @@ import java.time.LocalDate
  * date           : 2026. 12. 10.
  * description    : 정기 알림 1건 처리. 중복 판정 후 발송하고 notification_log 에 결과를 남기며,
  *                  성공 건만 TB_NOTIFICATION_HIST 에 best-effort 로 적재한다. 트랜잭션 경계는 호출자(Step 청크)가 소유한다.
- *                  NotificationItemProcessor 가 prepare 를, NotificationStepConfig 의 writer 가 dispatch 를 호출한다
+ *                  NotificationItemProcessor 가 prepare 를, NotificationItemWriter 가 dispatch 를 호출한다
  */
 @Component
 class NotificationSendService(
