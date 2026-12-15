@@ -35,6 +35,16 @@ apps/api/src/main/kotlin/com/neki/api/<domain>/
 │   └── dto/                   Result, Assembler
 └── infra/
     └── client/                다른 도메인 UseCase 를 호출하는 어댑터
+
+apps/batch/src/main/kotlin/com/neki/batch/<domain>/
+├── job/                       Job 조립(*JobConfig), JobExecutionListener, incrementer
+├── step/                      청크 Step 조립(*StepConfig). tasklet Step 은 tasklet/ 에 둠
+│   ├── reader/                ItemReader 와 reader 빈 설정, 대상 조회
+│   ├── processor/             ItemProcessor 와 processor 빈 설정
+│   └── writer/                ItemWriter
+├── application/               Step 이 호출하는 앱 서비스 (UseCase 대신)
+└── infra/
+    └── client/                다른 도메인 repository 포트를 호출하는 어댑터
 ```
 
 `infra/client`(교차 도메인 호출)만 apps/api 에 남습니다. domain 모듈이 apps/api 를 의존하면 순환 의존이 생기기 때문입니다. 자기 도메인 인터페이스(repository/external)만 구현하는 기술 어댑터(persist/cache/storage/security)는 인터페이스 옆에 두는 것이 자연스러워 domain 모듈로 옮겼습니다. 그 대가로 domain 모듈이 `modules:*`(postgres, redis, aws, discord, firebase)와 spring-security/oauth2-client 같은 기술 의존성을 갖게 되었습니다 — 도메인이 자기 애그리거트의 영속성·캐시·외부 저장소를 구현하는 데 필요한 만큼만 추가합니다.
