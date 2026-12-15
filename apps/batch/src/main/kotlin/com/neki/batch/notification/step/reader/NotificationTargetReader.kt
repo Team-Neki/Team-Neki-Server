@@ -37,7 +37,8 @@ class NotificationTargetReader(
     /**
      * WEEKLY_REMINDER: businessDate 7일 전 하루 [00:00, 다음 날 00:00) 에 사진을 올린 동의자.
      * {최근 업로드 요일} 은 마지막 업로드 날짜의 요일이다. 원본과 같이 마지막 업로드에 상한을 두지 않는다
-     * (7일 전 이후 업로드가 있으면 그 날 기준). 마지막 업로드가 없으면 null 이고 렌더러가 fallbackTone 으로 대체한다.
+     * (7일 전 이후 업로드가 있으면 그 날 기준). 대상 판정과 마지막 업로드는 photo 쿼리 하나로 얻는다
+     * (원본의 EXISTS + MAX 서브쿼리와 같은 결과).
      */
     fun weeklyPage(businessDate: LocalDate, afterUserId: Long, limit: Int): SendTargetPage {
         val agreed: List<Notification> = notificationRepository.findPushAgreedAfter(afterUserId, limit)
@@ -45,23 +46,18 @@ class NotificationTargetReader(
             return page(agreed, emptyList())
         }
         val uploadDay: LocalDate = businessDate.minusDays(WEEKLY_LOOKBACK_DAYS)
-        val uploaded: Set<Long> = photoClient.findUserIdsUploadedBetween(
+        // 키가 있으면 7일 전 그날 올린 대상이고, 값은 그 유저의 마지막 업로드 시각이다
+        val lastUploadedAt: Map<Long, LocalDateTime> = photoClient.findLastUploadedAtIfUploadedBetween(
             agreed.map { notification: Notification -> notification.userId },
             uploadDay.atStartOfDay(),
             uploadDay.plusDays(1).atStartOfDay(),
         )
-        if (uploaded.isEmpty()) {
-            return page(agreed, emptyList())
-        }
-        val lastUploadedAt: Map<Long, LocalDateTime> = photoClient.findLastUploadedAt(uploaded)
-        val targets: List<SendTarget> = agreed
-            .filter { notification: Notification -> notification.userId in uploaded }
-            .map { notification: Notification ->
-                val label: String? = lastUploadedAt[notification.userId]
-                    ?.toLocalDate()
-                    ?.let(RecentUploadDayLabel::of)
+        val targets: List<SendTarget> = agreed.mapNotNull { notification: Notification ->
+            lastUploadedAt[notification.userId]?.let { lastUploaded: LocalDateTime ->
+                val label: String = RecentUploadDayLabel.of(lastUploaded.toLocalDate())
                 target(notification, mapOf(MessageVariable.RECENT_UPLOAD_DAY to label))
             }
+        }
         return page(agreed, targets)
     }
 

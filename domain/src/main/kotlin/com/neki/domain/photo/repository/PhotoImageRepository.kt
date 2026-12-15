@@ -65,10 +65,15 @@ interface PhotoImageRepository {
     ): Set<Long>
 
     /**
-     * userIds 마다 마지막 업로드 시각. 삭제된 사진은 제외하고, 사진이 없는 유저는 키가 없다.
+     * userIds 중 [start, endExclusive) 에 올린 사진이 있는 유저마다 마지막 업로드 시각. 삭제된 사진은 제외한다.
+     * 마지막 업로드에는 상한이 없다(endExclusive 이후 업로드도 반영). 그 구간에 올리지 않은 유저는 키가 없다.
      * userIds 는 IN 바인드 파라미터가 되므로 호출부 페이지 크기가 PostgreSQL 파라미터 한도(32767) 를 넘지 않게 한다.
      */
-    fun findLastUploadedAtByUserIds(userIds: Collection<Long>): Map<Long, LocalDateTime>
+    fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime>
 
     /**
      * 삭제

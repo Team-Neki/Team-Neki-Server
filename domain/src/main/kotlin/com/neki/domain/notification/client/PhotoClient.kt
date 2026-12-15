@@ -19,6 +19,13 @@ interface PhotoClient {
         endExclusive: LocalDateTime,
     ): Set<Long>
 
-    /** userIds 마다 마지막 업로드 시각. 사진이 없는 유저는 키가 없다 */
-    fun findLastUploadedAt(userIds: Collection<Long>): Map<Long, LocalDateTime>
+    /**
+     * userIds 중 [start, endExclusive) 에 사진을 올린 유저마다 마지막 업로드 시각(상한 없음).
+     * 그 구간에 올리지 않은 유저는 키가 없다. 대상 판정과 마지막 업로드를 한 쿼리로 얻는다
+     */
+    fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime>
 }

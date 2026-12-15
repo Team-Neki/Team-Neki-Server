@@ -100,6 +100,9 @@ class PhotoImageRepositoryAdapter(
         endExclusive: LocalDateTime,
     ): Set<Long> = queryRepository.findUserIdsUploadedBetween(userIds, start, endExclusive)
 
-    override fun findLastUploadedAtByUserIds(userIds: Collection<Long>): Map<Long, LocalDateTime> =
-        queryRepository.findLastUploadedAtByUserIds(userIds)
+    override fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime> = queryRepository.findLastUploadedAtIfUploadedBetween(userIds, start, endExclusive)
 }

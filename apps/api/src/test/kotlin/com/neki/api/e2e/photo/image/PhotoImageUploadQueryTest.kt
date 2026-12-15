@@ -101,32 +101,48 @@ class PhotoImageUploadQueryTest : E2ETestBase() {
     }
 
     @Test
-    @DisplayName("유저별 마지막 업로드 시각은 삭제되지 않은 사진의 최댓값이고 사진 없는 유저는 키가 없다")
-    fun givenPhotos_whenFindLastUploadedAt_thenMaxOfNotDeletedPerUser() {
+    @DisplayName("구간에 올린 유저만 키로 두고 값은 구간 이후까지 포함한 마지막 업로드 시각이다")
+    fun givenPhotos_whenFindLastUploadedAtIfUploadedBetween_thenOnlyUploadersWithLastUpload() {
         // given
-        val user1Last: LocalDateTime = LocalDateTime.of(2026, 12, 9, 10, 0)
-        val user2Previous: LocalDateTime = LocalDateTime.of(2026, 12, 1, 9, 0)
+        val dayStart: LocalDateTime = LocalDateTime.of(2026, 12, 8, 0, 0)
+        val dayEnd: LocalDateTime = LocalDateTime.of(2026, 12, 9, 0, 0)
+        val user1Last: LocalDateTime = LocalDateTime.of(2026, 12, 12, 15, 0)
+        // 1: 그날 올리고 이후에도 올림 -> 이후 업로드가 마지막
         savePhoto(1L, LocalDateTime.of(2026, 11, 1, 10, 0))
+        savePhoto(1L, LocalDateTime.of(2026, 12, 8, 9, 0))
         savePhoto(1L, user1Last)
-        savePhoto(2L, user2Previous)
-        savePhoto(2L, LocalDateTime.of(2026, 12, 8, 9, 0), deleted = true)
+        // 2: 그날만 올림 -> 그날이 마지막
+        savePhoto(2L, LocalDateTime.of(2026, 12, 8, 23, 0))
+        // 3: 그날 사진은 삭제됨 -> 키 없음
         savePhoto(3L, LocalDateTime.of(2026, 12, 8, 9, 0), deleted = true)
+        savePhoto(3L, LocalDateTime.of(2026, 12, 10, 9, 0))
+        // 4: 그날 이후에만 올림 -> 키 없음
+        savePhoto(4L, LocalDateTime.of(2026, 12, 10, 9, 0))
+        // 5: 경계 -- dayEnd 정각은 구간 밖
+        savePhoto(5L, dayEnd)
+        // 6: userIds 밖
+        savePhoto(6L, LocalDateTime.of(2026, 12, 8, 9, 0))
 
         // when
-        val result: Map<Long, LocalDateTime> = photoImageRepository.findLastUploadedAtByUserIds(listOf(1L, 2L, 3L, 4L))
+        val result: Map<Long, LocalDateTime> = photoImageRepository.findLastUploadedAtIfUploadedBetween(
+            listOf(1L, 2L, 3L, 4L, 5L),
+            dayStart,
+            dayEnd,
+        )
 
         // then
-        result shouldBe mapOf(1L to user1Last, 2L to user2Previous)
+        result shouldBe mapOf(1L to user1Last, 2L to LocalDateTime.of(2026, 12, 8, 23, 0))
     }
 
     @Test
-    @DisplayName("마지막 업로드 시각 조회에 빈 userIds 를 주면 빈 맵이다")
-    fun givenEmptyUserIds_whenFindLastUploadedAt_thenEmptyMap() {
+    @DisplayName("구간 내 마지막 업로드 조회에 빈 userIds 를 주면 빈 맵이다")
+    fun givenEmptyUserIds_whenFindLastUploadedAtIfUploadedBetween_thenEmptyMap() {
         // given
         savePhoto(1L, start.plusDays(1))
 
         // when
-        val result: Map<Long, LocalDateTime> = photoImageRepository.findLastUploadedAtByUserIds(emptyList())
+        val result: Map<Long, LocalDateTime> =
+            photoImageRepository.findLastUploadedAtIfUploadedBetween(emptyList(), start, endExclusive)
 
         // then
         result.shouldBeEmpty()

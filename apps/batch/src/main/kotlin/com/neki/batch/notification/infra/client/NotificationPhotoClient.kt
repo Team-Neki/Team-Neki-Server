@@ -24,6 +24,9 @@ class NotificationPhotoClient(private val photoImageRepository: PhotoImageReposi
         endExclusive: LocalDateTime,
     ): Set<Long> = photoImageRepository.findUserIdsUploadedBetween(userIds, start, endExclusive)
 
-    override fun findLastUploadedAt(userIds: Collection<Long>): Map<Long, LocalDateTime> =
-        photoImageRepository.findLastUploadedAtByUserIds(userIds)
+    override fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime> = photoImageRepository.findLastUploadedAtIfUploadedBetween(userIds, start, endExclusive)
 }

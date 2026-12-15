@@ -208,13 +208,25 @@ class PhotoImageQueryRepository(private val queryFactory: JPAQueryFactory) {
             .toSet()
     }
 
-    fun findLastUploadedAtByUserIds(userIds: Collection<Long>): Map<Long, LocalDateTime> {
+    /**
+     * created_at >= start 인 사진만 유저별로 묶는다. MIN 이 endExclusive 앞이면 [start, endExclusive) 에 올린 것이고,
+     * 그 유저의 전체 마지막 업로드는 반드시 start 이후라 이 범위의 MAX 와 같다.
+     */
+    fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime> {
         if (userIds.isEmpty()) return emptyMap()
         val lastUploadedAt = photoImage.createdAt.max()
         return queryFactory.select(photoImage.userId, lastUploadedAt)
             .from(photoImage)
-            .where(photoImage.userId.`in`(userIds))
+            .where(
+                photoImage.userId.`in`(userIds),
+                photoImage.createdAt.goe(start),
+            )
             .groupBy(photoImage.userId)
+            .having(photoImage.createdAt.min().lt(endExclusive))
             .fetch()
             .associate { it.get(photoImage.userId)!! to it.get(lastUploadedAt)!! }
     }

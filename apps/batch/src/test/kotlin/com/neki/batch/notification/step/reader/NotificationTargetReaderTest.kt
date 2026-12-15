@@ -61,6 +61,7 @@ class NotificationTargetReaderTest {
         page.scannedCount shouldBe 3
         page.lastScannedUserId shouldBe 4L
         verify(exactly = 0) { photoClient.findUserIdsUploadedBetween(any(), any(), any()) }
+        verify(exactly = 0) { photoClient.findLastUploadedAtIfUploadedBetween(any(), any(), any()) }
     }
 
     @Test
@@ -69,15 +70,14 @@ class NotificationTargetReaderTest {
         // given
         every { notificationRepository.findPushAgreedAfter(0L, 100) } returns agreed(1L, 3L, 5L)
         every {
-            photoClient.findUserIdsUploadedBetween(
+            photoClient.findLastUploadedAtIfUploadedBetween(
                 listOf(1L, 3L, 5L),
                 LocalDateTime.of(2026, 6, 11, 0, 0),
                 LocalDateTime.of(2026, 6, 12, 0, 0),
             )
-        } returns setOf(5L, 1L)
-        every { photoClient.findLastUploadedAt(setOf(5L, 1L)) } returns mapOf(
-            1L to LocalDateTime.of(2026, 6, 17, 9, 0),
+        } returns mapOf(
             5L to LocalDateTime.of(2026, 6, 11, 10, 0),
+            1L to LocalDateTime.of(2026, 6, 17, 9, 0),
         )
 
         // when
@@ -92,11 +92,11 @@ class NotificationTargetReaderTest {
     }
 
     @Test
-    @DisplayName("weekly 에서 전부 걸러지면 targets 는 비고 메타는 원시 페이지 기준이며 마지막 업로드는 조회하지 않는다")
+    @DisplayName("weekly 에서 전부 걸러지면 targets 는 비고 메타는 원시 페이지 기준이다")
     fun givenNoUploads_whenWeeklyPage_thenEmptyTargetsWithRawMeta() {
         // given
         every { notificationRepository.findPushAgreedAfter(0L, 100) } returns agreed(1L, 2L)
-        every { photoClient.findUserIdsUploadedBetween(any(), any(), any()) } returns emptySet()
+        every { photoClient.findLastUploadedAtIfUploadedBetween(any(), any(), any()) } returns emptyMap()
 
         // when
         val page: SendTargetPage = reader.weeklyPage(businessDate, 0L, 100)
@@ -105,22 +105,7 @@ class NotificationTargetReaderTest {
         page.targets.shouldBeEmpty()
         page.scannedCount shouldBe 2
         page.lastScannedUserId shouldBe 2L
-        verify(exactly = 0) { photoClient.findLastUploadedAt(any()) }
-    }
-
-    @Test
-    @DisplayName("weekly 에서 마지막 업로드가 없으면 변수값은 null 이다")
-    fun givenNoLastUpload_whenWeeklyPage_thenNullVariable() {
-        // given
-        every { notificationRepository.findPushAgreedAfter(0L, 100) } returns agreed(1L)
-        every { photoClient.findUserIdsUploadedBetween(any(), any(), any()) } returns setOf(1L)
-        every { photoClient.findLastUploadedAt(any()) } returns emptyMap()
-
-        // when
-        val page: SendTargetPage = reader.weeklyPage(businessDate, 0L, 100)
-
-        // then
-        page.targets.single().variables shouldBe mapOf(MessageVariable.RECENT_UPLOAD_DAY to null)
+        verify(exactly = 0) { photoClient.findUserIdsUploadedBetween(any(), any(), any()) }
     }
 
     @Test
@@ -164,6 +149,6 @@ class NotificationTargetReaderTest {
         // then
         pages.forEach { page: SendTargetPage -> page shouldBe SendTargetPage(emptyList(), 0, null) }
         verify(exactly = 0) { photoClient.findUserIdsUploadedBetween(any(), any(), any()) }
-        verify(exactly = 0) { photoClient.findLastUploadedAt(any()) }
+        verify(exactly = 0) { photoClient.findLastUploadedAtIfUploadedBetween(any(), any(), any()) }
     }
 }
