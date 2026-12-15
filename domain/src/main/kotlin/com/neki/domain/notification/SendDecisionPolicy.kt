@@ -9,12 +9,13 @@ import com.neki.domain.notification.models.SkipReason
 import java.time.LocalDate
 
 /**
- * fileName       : NotificationProcessor
+ * fileName       : SendDecisionPolicy
  * author         : darren
  * date           : 2026. 12. 9.
  * description    : 대상별 발송 판정. 중복 발송이면 스킵하고, 아니면 톤 배정 후 문구를 렌더링해 발송으로 판정한다.
+ *   원본: Team-Neki-Notification domain/service/NotificationProcessor.kt
  */
-object NotificationProcessor {
+object SendDecisionPolicy {
 
     fun decide(
         target: SendTarget,

@@ -12,10 +12,10 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.LocalDate
 
 /**
- * fileName       : NotificationProcessorTest
+ * fileName       : SendDecisionPolicyTest
  * author         : darren
  * date           : 2026. 12. 9.
- * description    : NotificationProcessor 의 (1)중복 -> (2)톤 배정 + 렌더링 순서 판정.
+ * description    : SendDecisionPolicy 의 (1)중복 -> (2)톤 배정 + 렌더링 순서 판정.
  *   동의 필터는 읽기 쿼리(WHERE push_agreed = true)가 단일 출처로 담당하므로 여기서 다루지 않는다.
  *   분기 전수:
  *    - 중복 -> Skip(ALREADY_SENT)
@@ -23,7 +23,7 @@ import java.time.LocalDate
  *    - 미중복 + 변수 있음 -> Send (개인화, variableApplied=true)
  *    - 미중복 + 변수 필요한데 값 없음 -> Send (폴백 톤, variableApplied=false)
  */
-class NotificationProcessorTest :
+class SendDecisionPolicyTest :
     FunSpec({
 
         // epochDay 20718 은 3 의 배수라 이 날의 톤은 userId % 3 과 같다. 아래 주석의 userId -> 톤 매핑 기준.
@@ -36,7 +36,7 @@ class NotificationProcessorTest :
         )
 
         test("이미 발송됐으면 ALREADY_SENT 로 스킵") {
-            val decision: SendDecision = NotificationProcessor.decide(
+            val decision: SendDecision = SendDecisionPolicy.decide(
                 target = target(userId = 1L),
                 type = NotificationType.WEEKEND_EXPLORE,
                 alreadySent = true,
@@ -47,7 +47,7 @@ class NotificationProcessorTest :
 
         test("미중복 + 변수 없는 알림이면 기본 문구로 발송") {
             // WEEKEND_EXPLORE 는 변수 없음. userId=0 -> INFORMATIVE 톤.
-            val decision: SendDecision = NotificationProcessor.decide(
+            val decision: SendDecision = SendDecisionPolicy.decide(
                 target = target(userId = 0L),
                 type = NotificationType.WEEKEND_EXPLORE,
                 alreadySent = false,
@@ -65,7 +65,7 @@ class NotificationProcessorTest :
             // 같은 userId 라도 businessDate(20718) 기준이면 SUGGESTIVE 였을 값이라, 날짜가 실제로 전달되는지 검증된다.
             val userId = 2L
             val nextDay: LocalDate = businessDate.plusDays(1)
-            val decision: SendDecision = NotificationProcessor.decide(
+            val decision: SendDecision = SendDecisionPolicy.decide(
                 target = target(userId = userId),
                 type = NotificationType.WEEKEND_EXPLORE,
                 alreadySent = false,
@@ -79,7 +79,7 @@ class NotificationProcessorTest :
 
         test("변수값이 있으면 개인화 문구로 발송") {
             // userId=2 -> SUGGESTIVE. WEEKLY_REMINDER SUGGESTIVE 는 [최근 업로드 요일] 필요.
-            val decision: SendDecision = NotificationProcessor.decide(
+            val decision: SendDecision = SendDecisionPolicy.decide(
                 target = target(
                     userId = 2L,
                     variables = mapOf(MessageVariable.RECENT_UPLOAD_DAY to "지난 토요일"),
@@ -96,7 +96,7 @@ class NotificationProcessorTest :
 
         test("변수값이 없으면 폴백 톤 기본 문구로 발송") {
             // userId=2 -> SUGGESTIVE 필요변수 없음 -> WEEKLY_REMINDER 폴백 톤 INFORMATIVE.
-            val decision: SendDecision = NotificationProcessor.decide(
+            val decision: SendDecision = SendDecisionPolicy.decide(
                 target = target(userId = 2L, variables = emptyMap()),
                 type = NotificationType.WEEKLY_REMINDER,
                 alreadySent = false,

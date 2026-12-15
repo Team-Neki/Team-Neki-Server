@@ -3,7 +3,7 @@ package com.neki.batch.notification.application
 import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.core.transaction.TransactionRunner
-import com.neki.domain.notification.NotificationProcessor
+import com.neki.domain.notification.SendDecisionPolicy
 import com.neki.domain.notification.external.PushNotificationSender
 import com.neki.domain.notification.models.NotificationHist
 import com.neki.domain.notification.models.NotificationLog
@@ -44,7 +44,7 @@ class NotificationSendService(
      */
     fun prepare(target: SendTarget, type: NotificationType, businessDate: LocalDate): PreparedNotification? {
         val alreadySent: Boolean = notificationLogRepository.exists(target.userId, type, businessDate)
-        val decision: SendDecision = NotificationProcessor.decide(target, type, alreadySent, businessDate)
+        val decision: SendDecision = SendDecisionPolicy.decide(target, type, alreadySent, businessDate)
         return when (decision) {
             is SendDecision.Send -> PreparedNotification(
                 target = target,
