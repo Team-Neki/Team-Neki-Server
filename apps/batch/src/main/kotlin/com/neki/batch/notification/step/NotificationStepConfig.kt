@@ -2,8 +2,8 @@ package com.neki.batch.notification.step
 
 import com.neki.batch.notification.step.processor.NotificationItemProcessor
 import com.neki.batch.notification.step.processor.NotificationProcessorConfig
+import com.neki.batch.notification.step.reader.NotificationItemReader
 import com.neki.batch.notification.step.reader.NotificationReaderConfig
-import com.neki.batch.notification.step.reader.SendTargetPagingReader
 import com.neki.batch.notification.step.writer.NotificationItemWriter
 import com.neki.domain.notification.models.PreparedNotification
 import com.neki.domain.notification.models.SendTarget
@@ -34,7 +34,7 @@ class NotificationStepConfig(
 
     @Bean(WEEKLY_STEP)
     fun weeklyStep(
-        @Qualifier(NotificationReaderConfig.WEEKLY_READER) reader: SendTargetPagingReader,
+        @Qualifier(NotificationReaderConfig.WEEKLY_READER) reader: NotificationItemReader,
         @Qualifier(NotificationProcessorConfig.WEEKLY_PROCESSOR) processor: NotificationItemProcessor,
         writer: NotificationItemWriter,
     ): Step = StepBuilder(WEEKLY_STEP, jobRepository)
@@ -46,7 +46,7 @@ class NotificationStepConfig(
 
     @Bean(WEEKEND_STEP)
     fun weekendStep(
-        @Qualifier(NotificationReaderConfig.WEEKEND_READER) reader: SendTargetPagingReader,
+        @Qualifier(NotificationReaderConfig.WEEKEND_READER) reader: NotificationItemReader,
         @Qualifier(NotificationProcessorConfig.WEEKEND_PROCESSOR) processor: NotificationItemProcessor,
         writer: NotificationItemWriter,
     ): Step = StepBuilder(WEEKEND_STEP, jobRepository)
@@ -58,7 +58,7 @@ class NotificationStepConfig(
 
     @Bean(HOLIDAY_STEP)
     fun holidayStep(
-        @Qualifier(NotificationReaderConfig.HOLIDAY_READER) reader: SendTargetPagingReader,
+        @Qualifier(NotificationReaderConfig.HOLIDAY_READER) reader: NotificationItemReader,
         @Qualifier(NotificationProcessorConfig.HOLIDAY_PROCESSOR) processor: NotificationItemProcessor,
         writer: NotificationItemWriter,
     ): Step = StepBuilder(HOLIDAY_STEP, jobRepository)

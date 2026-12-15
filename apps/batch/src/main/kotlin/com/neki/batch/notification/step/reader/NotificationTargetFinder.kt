@@ -11,19 +11,19 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * fileName       : NotificationTargetReader
+ * fileName       : NotificationTargetFinder
  * author         : darren
  * date           : 2026. 12. 14.
  * description    : 알림 종류별 발송 대상 페이지. push 동의자를 user_id keyset 으로 limit 명 읽고(원시 페이지)
  *   PhotoClient 로 거른다. 동의 규칙의 단일 출처는 NotificationRepository.findPushAgreedAfter 다.
- *   scannedCount, lastScannedUserId 는 거르기 전 원시 페이지 기준이고(SendTargetPagingReader 참고),
+ *   scannedCount, lastScannedUserId 는 거르기 전 원시 페이지 기준이고(NotificationItemReader 참고),
  *   targets 는 원시 페이지의 user_id 오름차순을 유지한다. 원시 페이지가 비면 PhotoClient 를 부르지 않는다.
  *   업로드 구간은 businessDate(LocalDate) 의 0시로만 만들어 JVM 타임존에 기대지 않는다.
  *   원본: Team-Neki-Notification adapter/out/read 의 WeekendExplore/WeeklyReminder/HolidayExploreTargetReader 와
  *   TargetReaderSupport. 원본은 SQL EXISTS 로 걸렀고 여기서는 페이지 단위 IN 조회로 거른다.
  */
 @Component
-class NotificationTargetReader(
+class NotificationTargetFinder(
     private val notificationRepository: NotificationRepository,
     private val photoClient: PhotoClient,
 ) {

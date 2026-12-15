@@ -8,13 +8,13 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 /**
- * fileName       : SendTargetPagingReaderTest
+ * fileName       : NotificationItemReaderTest
  * author         : darren
  * date           : 2026. 12. 14.
- * description    : SendTargetPagingReader 의 소진·커서 판정 단위 테스트. 소진과 커서가 걸러진 결과가 아니라
+ * description    : NotificationItemReader 의 소진·커서 판정 단위 테스트. 소진과 커서가 걸러진 결과가 아니라
  *                  원시 페이지 기준인지 확인한다. 가짜 source 는 원시 user_id 목록과 통과 집합으로 페이지를 만들고 호출을 기록한다
  */
-class SendTargetPagingReaderTest {
+class NotificationItemReaderTest {
 
     /** 원시 동의자 user_id(오름차순) 중 passing 에 든 것만 대상으로 돌려준다 */
     private class FakeSource(private val rawUserIds: List<Long>, private val passing: Set<Long>) :
@@ -32,7 +32,7 @@ class SendTargetPagingReaderTest {
         }
     }
 
-    private fun readAll(reader: SendTargetPagingReader): List<Long> =
+    private fun readAll(reader: NotificationItemReader): List<Long> =
         generateSequence { reader.read() }.map { target: SendTarget -> target.userId }.toList()
 
     @Test
@@ -40,7 +40,7 @@ class SendTargetPagingReaderTest {
     fun givenFullyFilteredFullPage_whenRead_thenContinuesToNextPage() {
         // given
         val source: FakeSource = FakeSource(rawUserIds = (1L..5L).toList(), passing = setOf(4L))
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
 
         // when
         val read: List<Long> = readAll(reader)
@@ -54,7 +54,7 @@ class SendTargetPagingReaderTest {
     fun givenFilteredPage_whenRead_thenCursorIsLastRawUserId() {
         // given: 첫 페이지 [10, 20, 30] 에서 10 만 통과
         val source: FakeSource = FakeSource(rawUserIds = listOf(10L, 20L, 30L, 40L), passing = setOf(10L, 40L))
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
 
         // when
         val read: List<Long> = readAll(reader)
@@ -69,7 +69,7 @@ class SendTargetPagingReaderTest {
     fun givenShortPage_whenRead_thenNoMoreFetch() {
         // given
         val source: FakeSource = FakeSource(rawUserIds = listOf(1L, 2L), passing = setOf(1L, 2L))
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
 
         // when
         val read: List<Long> = readAll(reader)
@@ -84,7 +84,7 @@ class SendTargetPagingReaderTest {
     fun givenEmptyFirstPage_whenRead_thenNull() {
         // given
         val source: FakeSource = FakeSource(rawUserIds = emptyList(), passing = emptySet())
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
 
         // when & then
         reader.read().shouldBeNull()
@@ -96,7 +96,7 @@ class SendTargetPagingReaderTest {
     fun givenExactlyPageSize_whenRead_thenEndsAfterEmptyPage() {
         // given
         val source: FakeSource = FakeSource(rawUserIds = listOf(1L, 2L, 3L), passing = setOf(1L, 2L, 3L))
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
 
         // when
         val read: List<Long> = readAll(reader)
@@ -111,7 +111,7 @@ class SendTargetPagingReaderTest {
     fun givenExhausted_whenReadAgain_thenNullWithoutFetch() {
         // given
         val source: FakeSource = FakeSource(rawUserIds = listOf(1L), passing = setOf(1L))
-        val reader: SendTargetPagingReader = SendTargetPagingReader(3, source)
+        val reader: NotificationItemReader = NotificationItemReader(3, source)
         readAll(reader)
         val callsAfterExhausted: Int = source.calls.size
 
@@ -125,6 +125,6 @@ class SendTargetPagingReaderTest {
     @DisplayName("empty() 리더는 첫 read 부터 null 이다")
     fun givenEmptyReader_whenRead_thenNull() {
         // when & then
-        SendTargetPagingReader.empty().read().shouldBeNull()
+        NotificationItemReader.empty().read().shouldBeNull()
     }
 }

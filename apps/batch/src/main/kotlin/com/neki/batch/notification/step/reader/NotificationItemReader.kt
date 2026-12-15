@@ -4,7 +4,7 @@ import com.neki.domain.notification.models.SendTarget
 import org.springframework.batch.item.ItemReader
 
 /**
- * fileName       : SendTargetPagingReader
+ * fileName       : NotificationItemReader
  * author         : darren
  * date           : 2026. 12. 14.
  * description    : 동의자 keyset 페이지를 당겨 발송 대상을 1건씩 흘려보내는 ItemReader.
@@ -20,7 +20,7 @@ import org.springframework.batch.item.ItemReader
  *   구체 클래스로 선언하는 이유는 인터페이스 반환 시 Spring Batch 가 기동마다 'is an interface' WARN 을 남기기 때문이다.
  *   원본: Team-Neki-Notification NotificationStepFactory.kt 의 PagingSendTargetItemReader
  */
-open class SendTargetPagingReader(private val pageSize: Int, private val source: SendTargetPageSource) :
+open class NotificationItemReader(private val pageSize: Int, private val source: SendTargetPageSource) :
     ItemReader<SendTarget> {
 
     private val buffer: ArrayDeque<SendTarget> = ArrayDeque()
@@ -45,8 +45,8 @@ open class SendTargetPagingReader(private val pageSize: Int, private val source:
 
     companion object {
         /** 읽을 대상이 없는 리더(공휴일 비발송일). 첫 read() 가 null 이라 Step 은 0건으로 COMPLETED 다 */
-        fun empty(): SendTargetPagingReader =
-            SendTargetPagingReader(1) { _: Long, _: Int -> SendTargetPage(emptyList(), 0, null) }
+        fun empty(): NotificationItemReader =
+            NotificationItemReader(1) { _: Long, _: Int -> SendTargetPage(emptyList(), 0, null) }
     }
 }
 

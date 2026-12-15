@@ -18,16 +18,16 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * fileName       : NotificationTargetReaderTest
+ * fileName       : NotificationTargetFinderTest
  * author         : darren
  * date           : 2026. 12. 14.
  * description    : 알림 종류별 대상 페이지의 업로드 구간, 필터, 문구 변수, 원시 페이지 메타(scannedCount, lastScannedUserId)를 확인한다
  */
-class NotificationTargetReaderTest {
+class NotificationTargetFinderTest {
 
     private lateinit var notificationRepository: NotificationRepository
     private lateinit var photoClient: PhotoClient
-    private lateinit var reader: NotificationTargetReader
+    private lateinit var finder: NotificationTargetFinder
 
     // 목요일
     private val businessDate: LocalDate = LocalDate.of(2026, 6, 18)
@@ -36,7 +36,7 @@ class NotificationTargetReaderTest {
     fun setUp() {
         notificationRepository = mockk()
         photoClient = mockk()
-        reader = NotificationTargetReader(notificationRepository, photoClient)
+        finder = NotificationTargetFinder(notificationRepository, photoClient)
     }
 
     private fun agreed(vararg userIds: Long): List<Notification> = userIds.map { id: Long ->
@@ -50,7 +50,7 @@ class NotificationTargetReaderTest {
         every { notificationRepository.findPushAgreedAfter(0L, 100) } returns agreed(1L, 3L, 4L)
 
         // when
-        val page: SendTargetPage = reader.weekendPage(0L, 100)
+        val page: SendTargetPage = finder.weekendPage(0L, 100)
 
         // then
         page.targets shouldContainExactly listOf(
@@ -81,7 +81,7 @@ class NotificationTargetReaderTest {
         )
 
         // when
-        val page: SendTargetPage = reader.weeklyPage(businessDate, 0L, 100)
+        val page: SendTargetPage = finder.weeklyPage(businessDate, 0L, 100)
 
         // then
         page.targets.map { target: SendTarget -> target.userId } shouldContainExactly listOf(1L, 5L)
@@ -99,7 +99,7 @@ class NotificationTargetReaderTest {
         every { photoClient.findLastUploadedAtIfUploadedBetween(any(), any(), any()) } returns emptyMap()
 
         // when
-        val page: SendTargetPage = reader.weeklyPage(businessDate, 0L, 100)
+        val page: SendTargetPage = finder.weeklyPage(businessDate, 0L, 100)
 
         // then
         page.targets.shouldBeEmpty()
@@ -122,7 +122,7 @@ class NotificationTargetReaderTest {
         } returns setOf(13L, 11L)
 
         // when
-        val page: SendTargetPage = reader.holidayPage(businessDate, "테스트공휴일", 10L, 100)
+        val page: SendTargetPage = finder.holidayPage(businessDate, "테스트공휴일", 10L, 100)
 
         // then
         page.targets shouldContainExactly listOf(
@@ -141,9 +141,9 @@ class NotificationTargetReaderTest {
 
         // when
         val pages: List<SendTargetPage> = listOf(
-            reader.weeklyPage(businessDate, 0L, 100),
-            reader.holidayPage(businessDate, "테스트공휴일", 0L, 100),
-            reader.weekendPage(0L, 100),
+            finder.weeklyPage(businessDate, 0L, 100),
+            finder.holidayPage(businessDate, "테스트공휴일", 0L, 100),
+            finder.weekendPage(0L, 100),
         )
 
         // then
