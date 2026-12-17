@@ -17,13 +17,7 @@ object MapQuery {
     /** brandIds 가 null 이면 모든 노출 브랜드, 목록을 주면 그중 노출 브랜드만 */
     data class GetVisibleBrandIds(val brandIds: List<Long>?)
 
-    /** userLocation(경도 x, 위도 y)은 선택값. 있으면 가까운 순으로 정렬하고 거리를 잰다 */
-    data class GetPolygonLocation(
-        val userId: Long,
-        val coordinates: List<Coordinate>,
-        val brandIds: List<Long>?,
-        val userLocation: Coordinate? = null,
-    )
+    data class GetPolygonLocation(val userId: Long, val coordinates: List<Coordinate>, val brandIds: List<Long>?)
 
     data class GetPointLocation(
         val userId: Long,
