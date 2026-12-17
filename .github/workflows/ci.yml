@@ -59,3 +59,40 @@ jobs:
 
       - name: Run Spotless Check
         run: ./gradlew spotlessCheck --no-daemon
+
+  migration-pr-check:
+    name: Migration PR Check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+
+    steps:
+      # 마이그레이션은 apps/migration Job 이 먼저 적용하고 앱은 validate 만 하므로 앱 코드와 별도 PR 로 먼저 머지한다.
+      # 이미 머지된 마이그레이션을 고치면 Flyway checksum 검증이 깨지므로 새 파일 추가만 허용한다.
+      - name: Check migration files are isolated and append-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mig='modules/postgres/src/main/resources/db/migration/'
+          files=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/files" --paginate \
+            --jq '.[] | [.status, .filename, (.previous_filename // "-")] | @tsv')
+          touched=$(awk -F'\t' -v m="$mig" 'index($2, m) == 1 || index($3, m) == 1' <<<"$files")
+          [ -z "$touched" ] && exit 0
+
+          fail=0
+          changed=$(awk -F'\t' '$1 != "added"' <<<"$touched")
+          if [ -n "$changed" ]; then
+            echo "::error::이미 있는 마이그레이션은 수정·삭제·이름 변경하지 않고 새 버전 파일로 고칩니다."
+            echo "$changed"
+            fail=1
+          fi
+          others=$(awk -F'\t' -v m="$mig" 'index($2, m) != 1 && index($2, "docs/") != 1' <<<"$files")
+          if [ -n "$others" ]; then
+            echo "::error::마이그레이션 PR 에는 db/migration SQL 과 docs/ 만 넣습니다. 앱 코드는 별도 PR 로 올립니다."
+            echo "$others"
+            fail=1
+          fi
+          exit $fail

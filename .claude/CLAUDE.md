@@ -107,6 +107,7 @@ command):
 3. **기존 제약과의 충돌**: 기존 unique/FK/index가 새 동작(soft delete, `@SQLRestriction` 등)과 충돌하지 않는가. 기존 테이블 스키마는 `db/migration/`의 이전 마이그레이션에서 직접 확인
 4. **애플리케이션 검사와 DB 제약의 기준 일치**: `existsBy...` 사전 검사가 보는 범위와 DB 제약이 보는 범위가 같은가 (`@SQLRestriction`은 derived query에도 적용됨)
 5. **테스트 환경과의 정합성**: api 테스트는 Testcontainers(postgis) + Flyway 로 실제 스키마를 쓰지만, batch 테스트는 아직 H2 + `ddl-auto: create-drop` + Flyway 비활성이다. 실제 스키마(Flyway)와 다른 DDL을 만드는 엔티티 어노테이션(`unique = true` 등)이 없는가
+6. **마이그레이션 PR 분리**: `db/migration` SQL 은 앱 코드와 별도 PR 로 올린다(`docs/` 만 함께 넣을 수 있음). 마이그레이션 PR 머지 후 Deploy Migration 을 staging -> prod 순으로 돌린 뒤 앱 PR 을 머지한다. 앱 PR 은 마이그레이션 브랜치를 base 로 둔다. 이미 머지된 마이그레이션은 수정·삭제하지 않고 새 버전으로 고친다. CI `Migration PR Check` 가 검사한다
 
 ---
 
