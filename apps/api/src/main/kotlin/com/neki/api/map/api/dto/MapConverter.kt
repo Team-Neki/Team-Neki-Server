@@ -30,7 +30,6 @@ object MapConverter {
                 userId = userId,
                 coordinates = coordinates,
                 brandIds = request.brandIds,
-                userLocation = request.userLocation?.let { Coordinate(it.longitude!!, it.latitude!!) },
             )
         }
 

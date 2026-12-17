@@ -46,7 +46,6 @@ object MapV2Converter {
                     address = it.address.orEmpty(),
                     longitude = it.location.x,
                     latitude = it.location.y,
-                    distance = result.distances[it.key],
                     favorite = it.key in result.favoriteKeys,
                 )
             }

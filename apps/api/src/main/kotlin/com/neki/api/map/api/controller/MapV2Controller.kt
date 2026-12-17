@@ -42,10 +42,6 @@ class MapV2Controller(
             coordinates의 첫 좌표와 마지막 좌표는 동일해야 합니다 (다각형을 닫기 위함).
 
             * id 는 `source:<브랜드 코드>:<지점 ID>` 문자열입니다. V2 즐겨찾기 API 와 검색 부스 목록의 id 와 같은 값입니다
-            * 정렬은 서버가 정합니다. 클라이언트는 items 순서를 그대로 목록에 쓰고 다시 정렬하지 않습니다
-              * userLocation 을 주면: 가까운 순 → 브랜드명 → 지점명
-              * 주지 않으면: 브랜드명 → 지점명
-            * distance 는 userLocation 으로부터의 거리(m)이고, userLocation 을 주지 않으면 null 입니다
 
             example에 있는 위치는 강남역 기준
             """,

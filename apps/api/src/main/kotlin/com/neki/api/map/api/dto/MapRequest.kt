@@ -26,8 +26,7 @@ object MapRequest {
                     {"longitude": 127.023675, "latitude": 37.494257},
                     {"longitude": 127.019128, "latitude": 37.502456}
                 ],
-                "brandIds": [],
-                "userLocation": {"longitude": 127.0276, "latitude": 37.4979}
+                "brandIds": []
             }
         """,
     )
@@ -39,21 +38,7 @@ object MapRequest {
 
         @field:Schema(description = "브랜드 ID 리스트 (nullable [] 이면 모든 브랜드)", example = "[1, 2, 3]")
         val brandIds: List<Long>? = null,
-
-        @field:Schema(description = "사용자 현재 위치 (선택). 주면 가까운 순으로 정렬하고 distance 를 채웁니다")
-        @field:Valid
-        val userLocation: UserLocation? = null,
     ) {
-        data class UserLocation(
-            @field:Schema(description = "경도", example = "127.0276")
-            @field:NotNull(message = "userLocation.longitude는 필수값입니다.")
-            val longitude: Double?,
-
-            @field:Schema(description = "위도", example = "37.4979")
-            @field:NotNull(message = "userLocation.latitude는 필수값입니다.")
-            val latitude: Double?,
-        )
-
         data class Coordinate(
             @field:Schema(description = "경도", example = "127.019128")
             @field:NotNull(message = "longitude은 필수값입니다.")
