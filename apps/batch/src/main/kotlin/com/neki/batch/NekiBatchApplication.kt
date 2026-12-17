@@ -21,17 +21,27 @@ import kotlin.system.exitProcess
 //   java -jar neki-batch.jar --spring.batch.job.name=searchIndexJob businessDate=2026-09-25
 //
 // 스캔 범위는 필요한 것만으로 좁힌다. com.neki 전체를 스캔하면 :domain 의 user/infra/security 가
-// apps/api 에만 있는 CorsConfigurationSource 를 요구하고, modules 의 aws/redis/firebase 연결 설정이
+// apps/api 에만 있는 CorsConfigurationSource 를 요구하고, modules 의 aws/redis 연결 설정이
 // 각자의 yaml 과 외부 시스템을 요구해 기동이 깨진다.
 // searchIndexJob 이 쓰는 search 도메인과 map 의 persist 어댑터(BrandRepository)만 더 스캔한다.
+// 알림 Job 3개(weeklyReminderJob/weekendExploreJob/holidayExploreJob)가 쓰는 notification 도메인 전체(persist 어댑터,
+// FCM 어댑터)를 스캔하고, photo 업로드 조회에 PhotoImageRepository 를 쓰므로 photo persist 어댑터를 스캔한다.
+// FCM 발송을 위해 Firebase 연결 설정(com.neki.config.firebase)도 스캔한다. 서비스 계정 키가
+// firebase.credentials-location(application-firebase.yaml)에 있을 때만 FirebaseMessaging 빈이 생긴다.
+// 키가 마운트되지 않은 환경에서도 기동은 되고, FCM 어댑터가 호출 시점에 PUSH_NOT_CONFIGURED 를 던져
+// 알림 Job 이 첫 건에서 FAILED 로 끝난다(notification_log 를 남기지 않는다).
+// local 은 classpath 키가 있으면 실제 FCM 을 보내므로 알림 Job 을 bootRun 할 때 주의한다 (README 참고).
 @SpringBootApplication(
     scanBasePackages = [
         "com.neki.batch",
         "com.neki.core",
         "com.neki.config.postgres",
         "com.neki.config.jasypt",
+        "com.neki.config.firebase",
         "com.neki.domain.search",
         "com.neki.domain.map.infra.persist",
+        "com.neki.domain.notification",
+        "com.neki.domain.photo.infra.persist",
     ],
     exclude = [
         // :domain 의 spring-security 가 runtime classpath 에 전이로 올라온다. 쓰지 않으므로 기본 사용자 생성을 막는다
