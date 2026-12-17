@@ -8,6 +8,7 @@ import com.neki.api.photo.application.DeletePhotosUseCase
 import com.neki.api.photo.application.GetPhotoUseCase
 import com.neki.api.photo.application.GetPhotosUseCase
 import com.neki.api.photo.application.PutPhotoUseCase
+import com.neki.api.photo.application.SaveSharedPhotoUseCase
 import com.neki.api.photo.application.UpdatePhotoUseCase
 import com.neki.api.photo.application.UploadPhotosUseCase
 import com.neki.api.photo.application.dto.PhotoImageResult
@@ -49,6 +50,7 @@ class PhotoController(
     private val deletePhotosUseCase: DeletePhotosUseCase,
     private val updatePhotoUseCase: UpdatePhotoUseCase,
     private val putPhotoUseCase: PutPhotoUseCase,
+    private val saveSharedPhotoUseCase: SaveSharedPhotoUseCase,
 
     private val requestConverter: PhotoImageConverter.RequestConverter,
     private val responseConverter: PhotoImageConverter.ResponseConverter,
@@ -68,6 +70,26 @@ class PhotoController(
         val command: PhotoImageCommand.UploadPhoto = requestConverter.toUploadPhotoCommand(userId, request)
 
         uploadPhotosUseCase.execute(command)
+
+        return BaseResponse()
+    }
+
+    @Operation(
+        summary = "공유받은 사진 저장 API",
+        description = """공유 링크(웹/딥링크)로 받은 사진을 내 앨범에 저장합니다. 이미지를 다시 업로드하지 않고 토큰만 보냅니다.
+            folderId 를 주면 그 폴더에도 담습니다.
+            이미 저장한 사진이면 아무것도 바꾸지 않고 성공합니다 (folderId 가 와도 기존 사진의 폴더는 바꾸지 않습니다).
+            404(D-19): 토큰 형식 오류 또는 없는 토큰
+            410(D-20): 만료, 공유자 탈퇴, 공유자가 사진을 삭제함, 저장할 수 없는 사진""",
+    )
+    @PostMapping("/shared")
+    fun saveSharedPhoto(
+        @AuthenticationPrincipal(expression = "id") userId: Long,
+        @Valid @RequestBody request: PhotoImageRequest.SaveSharedPhoto,
+    ): BaseResponse<Any> {
+        val command: PhotoImageCommand.SaveSharedPhoto = requestConverter.toSaveSharedPhotoCommand(userId, request)
+
+        saveSharedPhotoUseCase.execute(command)
 
         return BaseResponse()
     }

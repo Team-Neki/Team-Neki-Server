@@ -6,8 +6,10 @@ import com.neki.domain.dictionary.infra.persist.jpa.DictionaryQueryRepository
 import com.neki.domain.map.infra.persist.BrandReferenceRepositoryAdapter
 import com.neki.domain.map.infra.persist.BrandRepositoryAdapter
 import com.neki.domain.map.infra.persist.ManualPhotoBoothRepositoryAdapter
+import com.neki.domain.map.infra.persist.PhotoBoothRepositoryAdapter
 import com.neki.domain.map.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.map.infra.persist.jpa.ManualPhotoBoothQueryRepository
+import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
 import com.neki.domain.media.infra.persist.MediaRepositoryAdapter
 import com.neki.domain.media.infra.storage.fake.FakeMediaStorageConfig
 import com.neki.domain.media.infra.storage.s3.S3MediaStorageAdapterConfig
@@ -64,6 +66,8 @@ import org.springframework.scheduling.annotation.EnableScheduling
     BrandReferenceRepositoryAdapter::class,
     ManualPhotoBoothRepositoryAdapter::class,
     ManualPhotoBoothQueryRepository::class,
+    PhotoBoothRepositoryAdapter::class,
+    PhotoBoothQueryRepository::class,
     PoseRepositoryAdapter::class,
     PosesQueryRepository::class,
     DictionaryRepositoryAdapter::class,
@@ -75,7 +79,7 @@ import org.springframework.scheduling.annotation.EnableScheduling
 // 발행 정합 맞추기(PublicationReconcileScheduler)
 @EnableScheduling
 class AdminApplication {
-    // 공유 DB DDL은 api만 적용한다. 미적용·불일치 스키마에서는 admin 기동을 거부한다.
+    // 공유 DB DDL은 apps/migration Job만 적용한다. 미적용·불일치 스키마에서는 admin 기동을 거부한다.
     @Bean
     fun flywayValidateOnly(): FlywayMigrationStrategy = FlywayMigrationStrategy { it.validate() }
 }

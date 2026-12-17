@@ -106,7 +106,7 @@ class DictionaryAdminE2ETest {
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM TB_DICTIONARY_TERM", Long::class.java)!!
 
     @Test
-    @DisplayName("카테고리는 이름 앞뒤 공백만 지워 추가·변경하고, 같은 이름은 409 D-20, 키워드가 있으면 삭제가 400 D-21 이다")
+    @DisplayName("카테고리는 이름 앞뒤 공백만 지워 추가·변경하고, 같은 이름은 409 D-22, 키워드가 있으면 삭제가 400 D-23 이다")
     fun categoryCrud() {
         postCategory("브랜드").andExpect(status().isCreated)
             .andExpect(jsonPath("$.data.name").value("브랜드"))
@@ -211,7 +211,7 @@ class DictionaryAdminE2ETest {
     }
 
     @Test
-    @DisplayName("카테고리 안에서는 앞뒤 공백을 지운 글자 그대로 겹치면 409 D-19 이고, 대소문자가 다르면 다른 글자다")
+    @DisplayName("카테고리 안에서는 앞뒤 공백을 지운 글자 그대로 겹치면 409 D-21 이고, 대소문자가 다르면 다른 글자다")
     fun exactTextUniqueness() {
         val categoryId: Long = addCategory("브랜드")
         val photoId: Long = addKeyword(categoryId, keywordJson("Photo", typos = listOf("Foto")))

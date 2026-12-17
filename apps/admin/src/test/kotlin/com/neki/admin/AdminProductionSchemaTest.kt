@@ -101,8 +101,8 @@ class AdminProductionSchemaTest {
     }
 
     @Test
-    @DisplayName("V52 는 사전 기본 카테고리를 순서대로 넣고 DICTIONARY 발행 설정을 스케줄 꺼짐으로 넣는다")
-    fun givenV52_whenMigrated_thenDictionarySeeded() {
+    @DisplayName("V55 는 사전 기본 카테고리를 순서대로 넣고 DICTIONARY 발행 설정을 스케줄 꺼짐으로 넣는다")
+    fun givenV55_whenMigrated_thenDictionarySeeded() {
         assertThat(jdbcTemplate.queryForList("SELECT name FROM tb_dictionary_category ORDER BY id", String::class.java))
             .startsWith("브랜드", "지점명", "지하철")
         val publication: Map<String, Any?> = jdbcTemplate.queryForMap(
@@ -116,7 +116,7 @@ class AdminProductionSchemaTest {
     }
 
     @Test
-    @DisplayName("PostgreSQL 에서도 키워드·변형어 자리를 바꾸는 수정은 되고, 다른 키워드와 겹치면 UNIQUE 위반이 409 D-19 로 바뀐다")
+    @DisplayName("PostgreSQL 에서도 키워드·변형어 자리를 바꾸는 수정은 되고, 다른 키워드와 겹치면 UNIQUE 위반이 409 D-21 로 바뀐다")
     fun givenDictionaryTerms_whenSwappedOrCollided_thenUniqueHandled() {
         val categoryId: Long = dictionary.addCategory(DictionaryCommand.AddCategory("pg-${UUID.randomUUID()}")).id
         val keywordId: Long =

@@ -28,4 +28,10 @@ interface MediaClient {
      * PhotoImage 저장 실패 시 호출
      */
     fun rollbackMediasUploaded(ownerId: Long, mediaIds: List<Long>)
+
+    /**
+     * 공유 토큰 검증 후 받은 사람(userId) 소유 media id. 같은 사진을 이미 확보했으면 그 media 를 재사용한다.
+     * 404 SHARE_NOT_FOUND / 410 SHARE_EXPIRED. 트랜잭션 밖에서 호출할 것
+     */
+    fun copySharedMedia(userId: Long, token: String): Long
 }

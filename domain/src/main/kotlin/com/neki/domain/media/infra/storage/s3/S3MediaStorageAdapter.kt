@@ -9,6 +9,8 @@ import com.neki.domain.media.models.StoredObject
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import software.amazon.awssdk.core.ResponseBytes
+import software.amazon.awssdk.core.exception.ApiCallAttemptTimeoutException
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
@@ -51,15 +53,29 @@ class S3MediaStorageAdapter(
 
         // http.server.requests 는 클라이언트로 바이트를 쓰는 시간까지 포함하므로 S3 조회 구간만 따로 잰다.
         // 실패한 조회는 기록하지 않는다 (NoSuchKey 처럼 빠르게 끝나는 실패가 분포를 끌어내리지 않게)
+        // 대신 호출 timeout 으로 잘린 조회는 타이머 분포에 안 보이므로 따로 센다 (S3MediaStorageConfig 의 상한)
         val sample: Timer.Sample = Timer.start(meterRegistry)
-        val responseBytes: ResponseBytes<GetObjectResponse> =
+        val responseBytes: ResponseBytes<GetObjectResponse> = try {
             s3Client.getObjectAsBytes(getObjectRequest)
+        } catch (e: ApiCallTimeoutException) {
+            countFetchTimeout(key)
+            throw e
+        } catch (e: ApiCallAttemptTimeoutException) {
+            countFetchTimeout(key)
+            throw e
+        }
         sample.stop(fetchTimer(key))
         return responseBytes.asByteArray()
     }
 
+    private fun countFetchTimeout(key: String) {
+        meterRegistry.counter(FETCH_TIMEOUT_METRIC, "type", typeTag(key)).increment()
+    }
+
+    private fun typeTag(key: String): String = MediaType.fromObjectKey(key)?.prefix ?: "unknown"
+
     private fun fetchTimer(key: String): Timer = Timer.builder(FETCH_METRIC)
-        .tag("type", MediaType.fromObjectKey(key)?.prefix ?: "unknown")
+        .tag("type", typeTag(key))
         .publishPercentileHistogram()
         .register(meterRegistry)
 
@@ -128,5 +144,6 @@ class S3MediaStorageAdapter(
 
     companion object {
         private const val FETCH_METRIC = "media.storage.fetch"
+        private const val FETCH_TIMEOUT_METRIC = "media.storage.fetch.timeout"
     }
 }

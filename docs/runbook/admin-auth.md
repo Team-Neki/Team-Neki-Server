@@ -1,6 +1,6 @@
 # Admin 소셜 SSO 로그인과 세션 운영
 
-현재 admin은 Google OIDC만 사용하며 Google이 확인한 이메일로 사용자를 식별합니다. 계정은 `ADMIN_SSO` 타입과 이메일로 저장하고, 기존 `TB_USERS.role`의 `ROLE_ADMIN`을 매 관리 요청마다 조회합니다. 로그인 세션이 유효하면 DB의 권한 부여와 회수가 다음 요청에 반영됩니다. 세션은 Spring Session JDBC `ADMIN_SESSION`에 저장하며 유휴 만료는 30분입니다.
+현재 admin은 Google OIDC만 사용하며 Google이 확인한 이메일로 사용자를 식별합니다. 계정은 `ADMIN_SSO` 타입과 이메일로 저장하고, 기존 `TB_USERS.role`의 `ROLE_ADMIN`을 매 관리 요청마다 조회합니다. 로그인 세션이 유효하면 DB의 권한 부여와 회수가 다음 요청에 반영됩니다. 세션은 Spring Session JDBC `ADMIN_SESSION`에 저장하며 유휴 만료는 24시간입니다. 로그인 시각 기준 상한은 없으므로, 24시간 안에 요청이 계속 있으면 세션이 유지됩니다.
 
 ## 로컬 실행
 
@@ -92,6 +92,22 @@ COMMIT;
 
 기존 다른 권한은 유지하고 ADMIN만 제거합니다. 회수 커밋 후 인가 조회를 시작하는 관리 요청부터 HTTP 403을 반환합니다. 이미 인가를 통과해 진행 중인 요청은 중단하지 않습니다.
 
+## 세션 강제 종료
+
+쿠키 유출이 의심될 때나 만료 시간 변경을 기존 세션에 바로 적용해야 할 때 씁니다. 권한 회수와 달리 Google 계정 쪽 조치(비밀번호 변경, 계정 정지)는 이미 만들어진 세션에 반영되지 않습니다. 또한 만료 시간은 세션을 만들 때 `admin_session.max_inactive_interval`에 저장되므로, 설정을 바꿔 배포하거나 되돌려도 기존 세션에는 적용되지 않습니다.
+
+```sql
+-- principal_name 은 tb_users.id 문자열. 속성 행은 ON DELETE CASCADE 로 함께 지워짐
+\set admin_user_id 123
+BEGIN;
+DELETE FROM admin_session WHERE principal_name = :'admin_user_id'
+RETURNING session_id, to_timestamp(last_access_time / 1000) AS last_access;
+-- 삭제 건수 확인 후 COMMIT. 예상과 다르면 ROLLBACK.
+COMMIT;
+```
+
+모든 관리자 세션을 끊어야 하면 `WHERE` 없이 `DELETE FROM admin_session;`을 실행합니다. 지워진 세션으로 보낸 다음 요청은 HTTP 401을 받고, 관리자는 Google 로그인을 다시 해야 합니다.
+
 ## 배포 순서
 
 1. 실행 모듈 #356과 이 인증 변경의 공유 V41~V44 마이그레이션을 main에 반영하고 기존 API 배포로 DB에 적용합니다. 이전 admin 인증 이미지가 실행 중이면 V42·V44 적용 전에 admin 요청을 중단하고, 새 이미지 배포 후 사용자가 다시 로그인하도록 합니다.
@@ -120,4 +136,4 @@ DDL은 API가 소유하며 admin은 테이블을 생성·변경하지 않습니�
 
 PostgreSQL 검증은 `AdminProductionSchemaTest`가 맡습니다. Testcontainers로 새 PostGIS DB를 띄워 V1~V44 전체 마이그레이션을 적용한 뒤, prod 프로필의 Flyway validate·Hibernate validate 기동과 V44 이메일 partial unique 제약에 의존하는 동시 최초 가입을 확인합니다. 따라서 Docker가 필요하며 CI에서는 기본 실행에 포함됩니다. 별도 DB를 수동으로 준비할 필요는 없습니다.
 
-검증 범위는 동일 세션 권한 부여·회수, 정확한 ADMIN 매칭, 계정 삭제, POST 전용 로그아웃, 30분 만료, 같은 이메일 동시 최초 가입, 모바일 계정과의 분리, 실제 code 교환·RSA 서명·nonce 검증, 사용자 집계 분리입니다.
+검증 범위는 동일 세션 권한 부여·회수, 정확한 ADMIN 매칭, 계정 삭제, POST 전용 로그아웃, 24시간 유휴 만료, 같은 이메일 동시 최초 가입, 모바일 계정과의 분리, 실제 code 교환·RSA 서명·nonce 검증, 사용자 집계 분리입니다.

@@ -183,7 +183,7 @@ class AdminAuthE2ETest {
         mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isForbidden)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ADMIN_SESSION_ATTRIBUTES", Int::class.java))
             .isGreaterThan(0)
-        assertThat(sessions.findById(login.id)!!.maxInactiveInterval).isEqualTo(Duration.ofMinutes(30))
+        assertThat(sessions.findById(login.id)!!.maxInactiveInterval).isEqualTo(Duration.ofHours(24))
     }
 
     @Test
@@ -270,11 +270,11 @@ class AdminAuthE2ETest {
     }
 
     @Test
-    @DisplayName("유휴 시간이 30분을 지난 JDBC 세션으로는 접근할 수 없다")
+    @DisplayName("유휴 시간이 24시간을 지난 JDBC 세션으로는 접근할 수 없다")
     fun givenExpiredSession_whenRequestingAdmin_thenUnauthorized() {
         val login = login(createUser(RoleType.ADMIN.role))
         val session = sessions.findById(login.id)!!
-        session.lastAccessedTime = Instant.now().minus(Duration.ofMinutes(31))
+        session.lastAccessedTime = Instant.now().minus(Duration.ofHours(24).plusMinutes(1))
         sessions.save(session)
 
         mvc.perform(get("/admin/test").cookie(login.cookie)).andExpect(status().isUnauthorized)

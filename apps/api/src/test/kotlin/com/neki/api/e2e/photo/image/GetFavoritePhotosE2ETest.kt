@@ -201,6 +201,7 @@ class GetFavoritePhotosE2ETest : PhotoImageE2ETestBase() {
                 .body("resultCode", equalTo(ResultCode.SUCCESS.code))
                 .body("data.items", hasSize<Int>(3))
                 .body("data.items[0].photoId", equalTo(photos[2].id!!.toInt()))
+                .body("data.items[0].storageKey", equalTo(mediaRepository.findById(photos[2].mediaId).get().storageKey))
                 .body("data.items[1].photoId", equalTo(photos[1].id!!.toInt()))
                 .body("data.items[2].photoId", equalTo(photos[0].id!!.toInt()))
         }

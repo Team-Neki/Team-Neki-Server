@@ -1,12 +1,14 @@
 package com.neki.api.photo.infra.client
 
 import com.neki.api.media.application.ConfirmMediaUploadedUseCase
+import com.neki.api.media.application.CopySharedMediaUseCase
 import com.neki.api.media.application.DeleteMediaUseCase
 import com.neki.api.media.application.GetMediaMetadataListUseCase
 import com.neki.api.media.application.GetMediaMetadataUseCase
 import com.neki.api.media.application.dto.MediaResult
 import com.neki.domain.media.dto.MediaCommand
 import com.neki.domain.media.dto.MediaQuery
+import com.neki.domain.media.dto.ShareCommand
 import com.neki.domain.media.models.UploadConfirmStatus
 import com.neki.domain.photo.client.MediaClient
 import com.neki.domain.photo.models.MediaAvailability
@@ -26,6 +28,7 @@ class PhotoMediaClient(
     private val getMediaMetadataUseCase: GetMediaMetadataUseCase,
     private val getMediaMetadataListUseCase: GetMediaMetadataListUseCase,
     private val deleteMediaUseCase: DeleteMediaUseCase,
+    private val copySharedMediaUseCase: CopySharedMediaUseCase,
 ) : MediaClient {
 
     override fun getMediaMetadata(ownerId: Long, mediaId: Long): MediaMetadata {
@@ -75,6 +78,9 @@ class PhotoMediaClient(
             ),
         )
     }
+
+    override fun copySharedMedia(userId: Long, token: String): Long =
+        copySharedMediaUseCase.execute(ShareCommand.CopySharedMedia(userId = userId, token = token)).mediaId
 
     private fun MediaResult.Metadata.toMetadata(): MediaMetadata = MediaMetadata(
         mediaId = mediaId,

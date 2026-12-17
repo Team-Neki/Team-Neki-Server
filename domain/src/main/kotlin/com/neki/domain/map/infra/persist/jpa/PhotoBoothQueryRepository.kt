@@ -1,6 +1,10 @@
 package com.neki.domain.map.infra.persist.jpa
 
+import com.neki.domain.map.dto.MapQuery
+import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.map.models.PhotoBoothKey
+import com.neki.domain.map.models.PhotoBoothListItem
+import com.neki.domain.map.models.PhotoBoothSourceType
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.models.PhotoBoothWithDistance
 import com.neki.domain.map.models.QBrand.brand
@@ -8,6 +12,7 @@ import com.neki.domain.map.models.QEnrichedPhotoBooth.enrichedPhotoBooth
 import com.querydsl.core.BooleanBuilder
 import com.querydsl.core.Tuple
 import com.querydsl.core.types.dsl.Expressions
+import com.querydsl.core.types.dsl.Wildcard
 import com.querydsl.jpa.impl.JPAQuery
 import com.querydsl.jpa.impl.JPAQueryFactory
 import jakarta.persistence.EntityManager
@@ -16,6 +21,7 @@ import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.io.WKTReader
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import kotlin.math.cos
 
 /**
@@ -142,6 +148,97 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
             )
         }
     }
+
+    // ponytail: offset 페이지네이션이라 요청마다 조건에 맞는 행 전체를 정렬한다. 느려지면 (name, platform, idx) 키셋으로 바꾼다
+    /**
+     * 어드민 전체 부스 목록. 지도와 달리 노출 여부·좌표로 거르지 않고 브랜드는 LEFT JOIN 으로 붙인다.
+     * 지점명·platform·idx 순 고정이고 전체 건수를 따로 세므로 hasNext 판단용 초과 조회가 필요 없다
+     */
+    fun findAll(query: MapQuery.GetPhotoBooths): List<PhotoBoothListItem> = queryFactory
+        .select(
+            enrichedPhotoBooth.key.platform,
+            enrichedPhotoBooth.key.idx,
+            brand.id,
+            brand.name,
+            enrichedPhotoBooth.name,
+            enrichedPhotoBooth.address,
+            enrichedPhotoBooth.location,
+            enrichedPhotoBooth.sourceType,
+            brand.exposeToMap,
+        )
+        .fromAllWithBrand(query)
+        .orderBy(enrichedPhotoBooth.name.asc(), enrichedPhotoBooth.key.platform.asc(), enrichedPhotoBooth.key.idx.asc())
+        .offset(query.pagination.offset.toLong())
+        .limit(query.pagination.size.toLong())
+        .fetch()
+        .map { row ->
+            val location: Point? = row.get(enrichedPhotoBooth.location)
+            PhotoBoothListItem(
+                key = PhotoBoothKey(
+                    platform = row.get(enrichedPhotoBooth.key.platform)!!,
+                    idx = row.get(enrichedPhotoBooth.key.idx)!!,
+                ),
+                brandId = row.get(brand.id),
+                brandName = row.get(brand.name),
+                name = row.get(enrichedPhotoBooth.name)!!,
+                address = row.get(enrichedPhotoBooth.address),
+                longitude = location?.x,
+                latitude = location?.y,
+                sourceType = row.get(enrichedPhotoBooth.sourceType)!!,
+                exposedOnMap = row.get(brand.exposeToMap) == true,
+            )
+        }
+
+    fun count(query: MapQuery.GetPhotoBooths): Long = queryFactory
+        .select(Wildcard.count)
+        .fromAllWithBrand(query)
+        .fetchOne() ?: 0L
+
+    /**
+     * 지금 지도에 마지막 수정 내용대로 나오는 관리자 등록 지점의 id.
+     * enriched 에 MANUAL·manual-<id> 로 실렸고, 실린 collected_at(= 적재 때의 updated_at)이 마지막 수정 이후이며,
+     * 지도 조회(selectPhotoBoothViews)와 같이 살아있는 노출 브랜드와 좌표가 있어야 한다
+     */
+    // ponytail: PK 가 (platform, idx) 라 idx 만으로는 인덱스를 못 타고 enriched 를 한 번 훑는다. 느려지면 브랜드 code 를 platform 조건으로 함께 건다
+    fun findReflectedManualPhotoBoothIds(booths: Collection<ManualPhotoBooth>): Set<Long> {
+        if (booths.isEmpty()) return emptySet()
+
+        val collectedAtById: Map<Long, LocalDateTime?> = queryFactory
+            .select(enrichedPhotoBooth.key.idx, enrichedPhotoBooth.collectedAt)
+            .from(enrichedPhotoBooth)
+            .join(
+                brand,
+            ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
+            .where(
+                enrichedPhotoBooth.sourceType.eq(PhotoBoothSourceType.MANUAL),
+                enrichedPhotoBooth.key.idx.`in`(booths.map { PhotoBoothKey.manualIdx(it.id!!) }),
+                enrichedPhotoBooth.location.isNotNull,
+            )
+            .fetch()
+            .mapNotNull { row ->
+                PhotoBoothKey.manualPhotoBoothIdOf(row.get(enrichedPhotoBooth.key.idx)!!)
+                    ?.let { it to row.get(enrichedPhotoBooth.collectedAt) }
+            }
+            .toMap()
+
+        return booths
+            .filter { booth ->
+                val collectedAt: LocalDateTime = collectedAtById[booth.id] ?: return@filter false
+                !collectedAt.isBefore(booth.updatedAt!!)
+            }
+            .map { it.id!! }
+            .toSet()
+    }
+
+    /** 살아있는 브랜드는 code 가 유일해(V29) LEFT JOIN 이 행을 늘리지 않는다 */
+    private fun <T> JPAQuery<T>.fromAllWithBrand(query: MapQuery.GetPhotoBooths): JPAQuery<T> = this
+        .from(enrichedPhotoBooth)
+        .leftJoin(brand).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull)
+        .where(
+            query.brandId?.let { brand.id.eq(it) },
+            query.keyword?.let { enrichedPhotoBooth.name.containsIgnoreCase(it) },
+            query.sourceType?.let { enrichedPhotoBooth.sourceType.eq(it) },
+        )
 
     /** 반경을 넉넉히 덮는 위경도 차. 경도 1도의 길이가 위도에 따라 줄어 cos 로 나누고, 구면·타원체 차이를 덮으려 10% 더한다 */
     private fun radiusInDegrees(latitude: Double, radiusInMeters: Int): Double =

@@ -20,7 +20,7 @@
 - `PublicationStorage` : `S3PublicationStorageAdapter`(`!test`)가 `aws.s3.bucket`에 쓰고, 테스트는 `FakePublicationStorageConfig`의 메모리 저장소를 씀. `S3Client`는 `:modules:aws`의 `S3MediaStorageConfig` 것을 함께 씀(별도 timeout 설정 없음)
 - 생성자 이메일(`createdBy`, `actor`) : `AdminAccountService.findActiveAdminAccount`로 id 마다 조회함. 관리자 수가 적어 일괄 조회를 두지 않음
 
-## 테이블 (V52)
+## 테이블 (V55)
 
 | 테이블 | 역할 | 주요 제약 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@
 | GET | `/admin/dictionary/categories` | 카테고리 목록 (id 오름차순, `keywordCount` 포함) |
 | POST | `/admin/dictionary/categories` | 카테고리 추가 (201) |
 | PATCH | `/admin/dictionary/categories/{categoryId}` | 이름 변경 |
-| DELETE | `/admin/dictionary/categories/{categoryId}` | 삭제. 키워드가 있으면 400 `D-21` |
+| DELETE | `/admin/dictionary/categories/{categoryId}` | 삭제. 키워드가 있으면 400 `D-23` |
 | GET | `/admin/dictionary/categories/{categoryId}/keywords` | 키워드 목록 (`query`, `page`, `size`) |
 | POST | `/admin/dictionary/categories/{categoryId}/keywords` | 키워드 추가 (201) |
 | PUT | `/admin/dictionary/keywords/{keywordId}` | 키워드 글자와 세 목록을 통째로 교체 |
@@ -61,7 +61,7 @@
 - 길이 : 카테고리 이름 1~50자, 용어 1~100자, 목록마다 50개 이하. 지운 뒤 길이로 판단하며 어기면 400 `D-01`
 - 유일성 : 카테고리 안에서 키워드와 변형어를 통틀어 글자 그대로 UNIQUE. `Photo`와 `photo`는 다른 글자이고, 다른 카테고리와는 겹쳐도 됨
 - 요청 안 중복 : 키워드와 세 목록을 통틀어 같은 글자가 두 번 나오면 400 `D-01`
-- 충돌 : 다른 키워드의 용어와 겹치면 409 `D-19`. 사전 조회 없이 `uk_dictionary_term_category_term` 위반을 바꿔 내려주므로 동시 등록도 같은 응답임
+- 충돌 : 다른 키워드의 용어와 겹치면 409 `D-21`. 사전 조회 없이 `uk_dictionary_term_category_term` 위반을 바꿔 내려주므로 동시 등록도 같은 응답임
 - 수정 : 변형어 삭제 -> 키워드 글자 변경(flush) -> 새 변형어 저장 순서. 이 순서라 자기 기존 용어를 그대로 두거나 키워드·변형어 자리를 바꿔도 됨. 키워드 `updatedAt`은 변형어만 바뀌어도 갱신
 - 검색 : `query`는 앞뒤 공백을 지우고, 키워드나 변형어 중 하나라도 대소문자 무시 부분일치하면 남김. `%`·`_`는 글자 그대로 찾음. 데이터는 바꾸지 않음
 - 발행 설정 : `s3Prefix`는 앞뒤 공백과 끝 슬래시를 지운 뒤 `^[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$`이고 `//`가 없어야 함. `scheduleIntervalMinutes`는 10~1440. `note`는 앞뒤 공백을 지운 뒤 255자 이하이며 비면 null
@@ -70,10 +70,10 @@
 | --- | --- | --- |
 | `D-01` `INVALID_PARAMETER` | 400 | 입력 규칙 위반, 모르는 `{feature}` |
 | `D-04` `NOT_FOUND` | 400 | 없는 카테고리·키워드·버전 |
-| `D-19` `CONFLICT_DICTIONARY_TERM` | 409 | 같은 카테고리의 다른 키워드·변형어와 글자가 겹침 |
-| `D-20` `CONFLICT_DICTIONARY_CATEGORY_NAME` | 409 | 이미 있는 카테고리 이름 |
-| `D-21` `DICTIONARY_CATEGORY_NOT_EMPTY` | 400 | 키워드가 있는 카테고리 삭제 |
-| `D-22` `PUBLICATION_UPLOAD_FAILED` | 503 | S3 업로드 실패 |
+| `D-21` `CONFLICT_DICTIONARY_TERM` | 409 | 같은 카테고리의 다른 키워드·변형어와 글자가 겹침 |
+| `D-22` `CONFLICT_DICTIONARY_CATEGORY_NAME` | 409 | 이미 있는 카테고리 이름 |
+| `D-23` `DICTIONARY_CATEGORY_NOT_EMPTY` | 400 | 키워드가 있는 카테고리 삭제 |
+| `D-24` `PUBLICATION_UPLOAD_FAILED` | 503 | S3 업로드 실패 |
 
 ## 버전 본문
 
@@ -128,7 +128,7 @@ sequenceDiagram
     end
     S-->>F: 이력 (트랜잭션 커밋)
     alt FAILURE
-        F-->>W: 503 D-22
+        F-->>W: 503 D-24
     else SUCCESS
         F->>DB: 발행 설정 다시 조회 (readOnly)
         F-->>W: 200 발행 설정
@@ -153,16 +153,16 @@ sequenceDiagram
 
 ## 실패 시 동작
 
-- 수동 발행 업로드 실패 : `FAILURE` 이력(예외 메시지 500자까지)을 커밋한 뒤 503 `D-22`. 활성 버전과 `s3_key`는 그대로
+- 수동 발행 업로드 실패 : `FAILURE` 이력(예외 메시지 500자까지)을 커밋한 뒤 503 `D-24`. 활성 버전과 `s3_key`는 그대로
 - 스케줄 업로드 실패 : `SCHEDULED`·`FAILURE` 이력을 남기고 다음 주기에 다시 시도함. 스케줄러는 멈추지 않음
 - 사전 쓰기 충돌 : 트랜잭션 전체를 롤백하고 409. 키워드 행만 남는 일은 없음
 - DB 오류 : 공통 `DataAccessException` 처리로 503 `D-99`
 
 ## 배포 순서
 
-- Flyway 는 apps/api 만 적용하고 admin-api·batch 는 `validate`만 함. **V52 를 적용하려면 apps/api 를 먼저 배포한 뒤 admin-api 를 배포해야 함.** 순서가 바뀌면 admin-api 가 기동하지 않음
-- `out-of-order: false`라 이 PR 이 main 의 다음 버전(V52)을 먼저 가져감. 같은 V52 를 쓰던 공유 링크 PR(#378·#398)은 이 PR 뒤 번호로 다시 매겨야 함
-- staging DB 에는 공유 링크의 V52(`TB_SHARE_LINK`)가 이미 적용돼 있음. 이 PR 을 staging 에 올리기 전에 그 V52 이력 행과 테이블을 지워야 V52 checksum 검증을 통과함
+- 마이그레이션은 apps/migration Job(Deploy Migration workflow)이 적용하고 api·admin-api 는 `validate`만 함. **V55 를 Job 으로 먼저 적용한 뒤 admin-api 를 배포해야 함.** 순서가 바뀌면 admin-api 가 기동하지 않음
+- `out-of-order: false`라 V52~V54(공유 링크·포즈 인덱스·media unique)가 main 에 먼저 들어가 이 작업은 V55 를 씀. staging DB 는 V54 까지 적용돼 있어 그대로 이어 적용됨
+- V55 는 앱 코드와 분리한 마이그레이션 PR 로 먼저 머지하고 Deploy Migration(staging -> prod)을 돌린 뒤 앱 PR 을 머지함
 - S3 쓰기는 기존 `aws.s3` 자격 증명과 버킷을 그대로 씀. IAM 정책이 prefix 단위로 제한되어 있으면 `search/dictionary/*`의 `PutObject`·`GetObject`(HEAD) 권한을 추가해야 함
 - 스케줄은 기본으로 꺼져 있음(`schedule_enabled = false`). 첫 버전을 발행한 뒤 필요하면 켬
 

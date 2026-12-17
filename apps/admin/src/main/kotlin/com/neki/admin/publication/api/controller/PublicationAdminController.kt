@@ -84,7 +84,7 @@ class PublicationAdminController(private val facade: AdminPublicationFacade) {
         description = """
             버전 본문을 {s3Prefix}/versions/{version}/<feature>.json 에 올리고, 성공한 뒤에만 활성 버전으로 바꾼다.
             활성 버전보다 낮은 버전이면 ROLLBACK, 그 밖(활성 버전 재발행 포함)은 PUBLISH 이력을 남긴다.
-            업로드에 실패하면 FAILURE 이력을 남기고 503 D-22 이며 활성 버전은 그대로다.
+            업로드에 실패하면 FAILURE 이력을 남기고 503 D-24 이며 활성 버전은 그대로다.
         """,
     )
     @PostMapping("/versions/{version}/publish")

@@ -43,6 +43,7 @@ object ScrapPoseConverter {
             items = result.poses.map {
                 PoseResponse.GetPoses.Item(
                     poseId = it.poseId,
+                    storageKey = it.storageKey,
                     headCount = it.headCount,
                     imageUrl = toImageUrl(it.storageKey),
                     scrap = it.scrap,

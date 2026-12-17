@@ -50,11 +50,19 @@ class SecurityConfig(private val corsConfigurationSource: CorsConfigurationSourc
             .build()
 
     /**
-     * 정적 파일 (이미지) 엔드포인트 보안 설정
+     * 정적 파일 (이미지) 및 공유 이미지 조회 공개 엔드포인트 보안 설정
+     * - 공유 이미지(GET/HEAD /api/media/shares/{token})는 링크를 받은 누구나 로그인 없이 연다.
+     *   정적 파일(/file 하위)과 같이 인가 규칙 없이 permitAll 이다. Authorization 헤더 없이 호출하는 것을 전제로 한다.
+     * - 같은 경로의 다른 메서드와 발급(POST /api/media/shares)은 아래 apiSecurityFilterChain 에서 인증을 요구한다.
      */
     @Bean
     @Order(2)
-    fun staticFileSecurityFilterChain(http: HttpSecurity): SecurityFilterChain = http.securityMatcher("/file/**")
+    fun staticFileSecurityFilterChain(http: HttpSecurity): SecurityFilterChain = http
+        .securityMatchers {
+            it.requestMatchers("/file/**")
+            it.requestMatchers(HttpMethod.GET, SHARED_IMAGE_PATH)
+            it.requestMatchers(HttpMethod.HEAD, SHARED_IMAGE_PATH)
+        }
         .csrf { it.disable() }
         .cors { it.configurationSource(corsConfigurationSource) }
         .authorizeHttpRequests { it.anyRequest().permitAll() }
@@ -84,4 +92,8 @@ class SecurityConfig(private val corsConfigurationSource: CorsConfigurationSourc
         .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
         .addFilterAfter(AuthMdcFilter(), JwtAuthenticationFilter::class.java)
         .build()
+
+    companion object {
+        private const val SHARED_IMAGE_PATH = "/api/media/shares/*"
+    }
 }

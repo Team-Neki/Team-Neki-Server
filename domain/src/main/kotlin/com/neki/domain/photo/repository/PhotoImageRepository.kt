@@ -26,6 +26,9 @@ interface PhotoImageRepository {
      */
     fun existsOwnedPhoto(userId: Long, photoId: Long): Boolean
 
+    /** 삭제되지 않은 내 사진 중 이 media 를 가리키는 사진이 있는지 */
+    fun existsOwnedPhotoByMediaId(userId: Long, mediaId: Long): Boolean
+
     fun getOwnedPhoto(userId: Long, photoId: Long): PhotoImage?
 
     fun getOwnedPhotos(userId: Long, photoIds: List<Long>): List<PhotoImage>

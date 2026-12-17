@@ -32,7 +32,7 @@ class DictionaryAdminController(private val facade: AdminDictionaryFacade) {
     fun getCategories(): BaseResponse<List<DictionaryAdminDto.Response.CategoryInfo>> =
         BaseResponse(data = facade.getCategories().map { DictionaryAdminConverter.toResponse(it) })
 
-    @Operation(summary = "카테고리 추가", description = "이름은 앞뒤 공백을 지운 뒤 1~50자. 이미 있는 이름이면 409 D-20 이다.")
+    @Operation(summary = "카테고리 추가", description = "이름은 앞뒤 공백을 지운 뒤 1~50자. 이미 있는 이름이면 409 D-22 이다.")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/categories")
     fun addCategory(
@@ -43,7 +43,7 @@ class DictionaryAdminController(private val facade: AdminDictionaryFacade) {
         ),
     )
 
-    @Operation(summary = "카테고리 이름 변경", description = "이미 있는 이름이면 409 D-20, 없는 카테고리면 400 D-04 다.")
+    @Operation(summary = "카테고리 이름 변경", description = "이미 있는 이름이면 409 D-22, 없는 카테고리면 400 D-04 다.")
     @PatchMapping("/categories/{categoryId}")
     fun renameCategory(
         @PathVariable categoryId: Long,
@@ -54,7 +54,7 @@ class DictionaryAdminController(private val facade: AdminDictionaryFacade) {
         ),
     )
 
-    @Operation(summary = "카테고리 삭제", description = "키워드가 있으면 400 D-21 이다.")
+    @Operation(summary = "카테고리 삭제", description = "키워드가 있으면 400 D-23 이다.")
     @DeleteMapping("/categories/{categoryId}")
     fun deleteCategory(@PathVariable categoryId: Long): BaseResponse<Any> {
         facade.deleteCategory(DictionaryCommand.DeleteCategory(categoryId))
@@ -78,7 +78,7 @@ class DictionaryAdminController(private val facade: AdminDictionaryFacade) {
     @Operation(
         summary = "키워드 추가",
         description = """
-            요청 안에서 같은 글자가 두 번 나오면 400 D-01, 같은 카테고리의 다른 키워드·변형어와 글자가 겹치면 409 D-19 다.
+            요청 안에서 같은 글자가 두 번 나오면 400 D-01, 같은 카테고리의 다른 키워드·변형어와 글자가 겹치면 409 D-21 다.
             대소문자가 다르면 다른 글자로 본다. 다른 카테고리와는 겹쳐도 된다.
         """,
     )

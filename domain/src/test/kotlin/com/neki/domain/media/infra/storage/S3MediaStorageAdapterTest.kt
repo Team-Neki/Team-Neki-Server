@@ -13,6 +13,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import software.amazon.awssdk.core.ResponseBytes
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
@@ -69,6 +70,16 @@ class S3MediaStorageAdapterTest :
 
             shouldThrow<NoSuchKeyException> { adapter.fetchBinaryByKey("photo-booth/1/missing.jpg") }
 
+            meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
+        }
+
+        test("호출 timeout 으로 잘린 조회는 timeout 카운터에 남기고 예외를 그대로 던진다") {
+            every { s3Client.getObjectAsBytes(any<GetObjectRequest>()) } throws
+                ApiCallTimeoutException.builder().message("timeout").build()
+
+            shouldThrow<ApiCallTimeoutException> { adapter.fetchBinaryByKey("photo-booth/1/slow.jpg") }
+
+            meterRegistry.get("media.storage.fetch.timeout").tag("type", "photo-booth").counter().count() shouldBe 1.0
             meterRegistry.find("media.storage.fetch").timer().shouldBeNull()
         }
 
