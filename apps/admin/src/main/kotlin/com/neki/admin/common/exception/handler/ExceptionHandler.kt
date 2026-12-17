@@ -55,9 +55,18 @@ class ExceptionHandler {
 
         return ResponseEntity(
             ExceptionMsg(resultCode = ex.resultCode.code, message = ex.resultCode.message),
-            // 같은 코드는 apps/api 와 같은 상태로 내려준다
-            if (ex.resultCode == ResultCode.CONFLICT_POSE_SOURCE_KEY) HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST,
+            statusOf(ex.resultCode),
         )
+    }
+
+    // D-18 은 apps/api 와 같은 상태다. 사전·발행 코드는 admin 만 쓴다
+    private fun statusOf(code: ResultCode): HttpStatus = when (code) {
+        ResultCode.CONFLICT_POSE_SOURCE_KEY,
+        ResultCode.CONFLICT_DICTIONARY_TERM,
+        ResultCode.CONFLICT_DICTIONARY_CATEGORY_NAME,
+        -> HttpStatus.CONFLICT
+        ResultCode.PUBLICATION_UPLOAD_FAILED -> HttpStatus.SERVICE_UNAVAILABLE
+        else -> HttpStatus.BAD_REQUEST
     }
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
