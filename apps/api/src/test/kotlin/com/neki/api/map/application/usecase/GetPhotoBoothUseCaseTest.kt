@@ -50,7 +50,7 @@ class GetPhotoBoothUseCaseTest :
             location = geometryFactory.createPoint(Coordinate(127.02, 37.49)),
         )
 
-        test("Polygon 검색 - 결과가 있으면 부스 목록과 즐겨찾기한 키를 반환한다") {
+        test("Polygon 검색 - 결과가 있으면 정렬한 부스 목록과 즐겨찾기한 키를 반환하고, 위치가 없으면 거리를 재지 않는다") {
             // Given
             val coordinates = listOf(Coordinate(127.0, 37.0), Coordinate(127.5, 37.0), Coordinate(127.0, 37.0))
             val query = MapQuery.GetPolygonLocation(userId = userId, coordinates = coordinates, brandIds = null)
@@ -62,8 +62,9 @@ class GetPhotoBoothUseCaseTest :
             // When
             val result: MapResult.GetPolygonPhotoBooths = useCase.execute(query)
 
-            // Then
-            result.photoBooths.map { it.key } shouldBe listOf(key1, key2)
+            // Then: 브랜드명·지점명이 같아 원천 키 순 (HARUFILM < LIFEFOURCUTS)
+            result.photoBooths.map { it.key } shouldBe listOf(key2, key1)
+            result.distances shouldBe emptyMap()
             result.favoriteKeys shouldBe setOf(key1)
         }
 
