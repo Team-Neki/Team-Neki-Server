@@ -37,7 +37,8 @@ class PublicationService(
         if (interval != null && interval !in SCHEDULE_INTERVAL_MINUTES) {
             throw BusinessException(ResultCode.INVALID_PARAMETER)
         }
-        val publication: Publication = getPublication(command.feature)
+        // 발행과 같은 행 락으로 줄 세운다. 락 없이 읽으면 진행 중인 발행이 바꾼 활성 버전을 이전 값으로 덮어쓴다
+        val publication: Publication = lock(command.feature)
         publication.updateSettings(command.s3Prefix?.let { validPrefix(it) }, command.scheduleEnabled, interval)
         return publication
     }
