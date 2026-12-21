@@ -31,6 +31,7 @@ CREATE TABLE TB_DICTIONARY_TERM
     keyword_id  BIGINT,
     term        VARCHAR(100) NOT NULL,
     term_type   VARCHAR(20)  NOT NULL,
+    version     BIGINT       NOT NULL DEFAULT 0,
     created_at  TIMESTAMP    NOT NULL,
     updated_at  TIMESTAMP    NOT NULL,
 
@@ -49,6 +50,7 @@ COMMENT ON COLUMN TB_DICTIONARY_TERM.category_id IS '카테고리 ID';
 COMMENT ON COLUMN TB_DICTIONARY_TERM.keyword_id IS '변형어가 속한 키워드 행 ID. 키워드 행이면 NULL. 키워드를 지우면 함께 지워짐';
 COMMENT ON COLUMN TB_DICTIONARY_TERM.term IS '용어. 앞뒤 공백만 지운 입력 그대로 (대소문자·안쪽 공백 유지)';
 COMMENT ON COLUMN TB_DICTIONARY_TERM.term_type IS '용어 종류 (KEYWORD 키워드, SYNONYM 동의어, TYPO 오타, ABBREVIATION 축약어)';
+COMMENT ON COLUMN TB_DICTIONARY_TERM.version IS '낙관적 락 버전. 키워드 수정·삭제가 동시에 일어나면 나중 요청이 실패함';
 COMMENT ON COLUMN TB_DICTIONARY_TERM.created_at IS '생성일시';
 COMMENT ON COLUMN TB_DICTIONARY_TERM.updated_at IS '수정일시. 키워드 행은 변형어만 바뀌어도 갱신';
 
@@ -100,7 +102,7 @@ COMMENT ON TABLE TB_PUBLICATION IS '기능별 발행 설정과 활성 버전. �
 COMMENT ON COLUMN TB_PUBLICATION.feature IS '기능 (DICTIONARY)';
 COMMENT ON COLUMN TB_PUBLICATION.s3_prefix IS 'S3 키 prefix. 끝 슬래시 없음. 바꾸면 다음 수동 발행이나 스케줄 실행부터 새 prefix 에 씀';
 COMMENT ON COLUMN TB_PUBLICATION.schedule_enabled IS '스케줄러가 활성 버전을 S3 와 맞출지 여부';
-COMMENT ON COLUMN TB_PUBLICATION.schedule_interval_minutes IS '스케줄 확인 주기(분). 10~1440';
+COMMENT ON COLUMN TB_PUBLICATION.schedule_interval_minutes IS '스케줄 확인 주기(분). 1~1440';
 COMMENT ON COLUMN TB_PUBLICATION.active_version_id IS '활성 버전 ID. 업로드에 성공한 수동 발행만 바꿈';
 COMMENT ON COLUMN TB_PUBLICATION.last_scheduled_at IS '스케줄러가 마지막으로 확인한 시각 (분 단위)';
 COMMENT ON COLUMN TB_PUBLICATION.created_at IS '생성일시';
