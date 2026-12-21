@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import jakarta.persistence.Version
 import java.time.LocalDateTime
 
 /**
@@ -42,6 +43,11 @@ class DictionaryTerm(
     @Enumerated(EnumType.STRING)
     val termType: DictionaryTermType,
 ) : BaseTimeEntity() {
+
+    // 키워드 수정·삭제가 동시에 일어나면 나중 요청의 UPDATE·DELETE 가 0 행이 되어 실패한다 (변형어가 섞여 저장되는 것을 막음)
+    @Version
+    @Column(name = "version", nullable = false)
+    var version: Long = 0
 
     // 변형어만 바뀐 수정도 키워드의 수정 시각을 갱신한다
     fun rename(term: String) {

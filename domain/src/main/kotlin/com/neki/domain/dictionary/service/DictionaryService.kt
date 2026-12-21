@@ -11,6 +11,7 @@ import com.neki.domain.dictionary.models.DictionaryTerm
 import com.neki.domain.dictionary.models.DictionaryTermType
 import com.neki.domain.dictionary.repository.DictionaryRepository
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.OptimisticLockingFailureException
 
 /**
  * 관리자 검색 사전. apps:admin 만 쓰므로 @Component 를 붙이지 않고 admin 의 DomainServiceConfig 가 빈으로 등록한다.
@@ -73,20 +74,25 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
     /**
      * 변형어를 먼저 지우고 키워드 글자를 바꾼 뒤 새 변형어를 넣는다. 이 순서라야 자기 용어를 그대로 두거나
      * 키워드·변형어 자리를 서로 바꿔도 UNIQUE 에 걸리지 않는다.
+     * 같은 키워드를 동시에 고치면 키워드 행의 버전 검사로 나중 요청이 409 가 된다. rename 이 수정 시각을 바꾸므로
+     * 변형어만 바뀐 수정도 키워드 UPDATE 가 나가 검사를 거친다.
      */
     fun updateKeyword(command: DictionaryCommand.UpdateKeyword): DictionaryKeyword {
         val terms: List<Pair<DictionaryTermType, String>> = trimmedTerms(command)
         val keyword: DictionaryTerm = getKeyword(command.keywordId)
-        return conflictAs(ResultCode.CONFLICT_DICTIONARY_TERM) {
-            dictionaryRepository.deleteVariants(command.keywordId)
-            keyword.rename(terms.first().second)
-            dictionaryRepository.saveTerms(listOf(keyword))
-            DictionaryKeyword.of(keyword, saveVariants(keyword, terms))
+        return modifiedConcurrently {
+            conflictAs(ResultCode.CONFLICT_DICTIONARY_TERM) {
+                dictionaryRepository.deleteVariants(command.keywordId)
+                keyword.rename(terms.first().second)
+                dictionaryRepository.saveTerms(listOf(keyword))
+                DictionaryKeyword.of(keyword, saveVariants(keyword, terms))
+            }
         }
     }
 
     fun deleteKeyword(command: DictionaryCommand.DeleteKeyword) {
-        dictionaryRepository.deleteKeyword(getKeyword(command.keywordId))
+        val keyword: DictionaryTerm = getKeyword(command.keywordId)
+        modifiedConcurrently { dictionaryRepository.deleteKeyword(keyword) }
     }
 
     /**
@@ -150,6 +156,12 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
         block()
     } catch (_: DataIntegrityViolationException) {
         throw BusinessException(code)
+    }
+
+    private fun <T> modifiedConcurrently(block: () -> T): T = try {
+        block()
+    } catch (_: OptimisticLockingFailureException) {
+        throw BusinessException(ResultCode.CONFLICT_DICTIONARY_KEYWORD_MODIFIED)
     }
 
     companion object {

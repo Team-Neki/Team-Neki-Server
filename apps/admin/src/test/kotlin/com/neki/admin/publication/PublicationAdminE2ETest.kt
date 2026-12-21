@@ -309,9 +309,9 @@ class PublicationAdminE2ETest {
     @Test
     @DisplayName("발행 설정은 prefix 형식과 주기 범위를 지켜야 하고, 모르는 기능은 400 D-01 이다")
     fun settingsValidation() {
-        updateSettings("""{"scheduleEnabled":true,"scheduleIntervalMinutes":10}""").andExpect(status().isOk)
+        updateSettings("""{"scheduleEnabled":true,"scheduleIntervalMinutes":1}""").andExpect(status().isOk)
             .andExpect(jsonPath("$.data.scheduleEnabled").value(true))
-            .andExpect(jsonPath("$.data.scheduleIntervalMinutes").value(10))
+            .andExpect(jsonPath("$.data.scheduleIntervalMinutes").value(1))
             .andExpect(jsonPath("$.data.s3Prefix").value("search/dictionary"))
 
         listOf(
@@ -320,7 +320,7 @@ class PublicationAdminE2ETest {
             """{"s3Prefix":"사전"}""",
             """{"s3Prefix":" / "}""",
             """{"s3Prefix":"${"a".repeat(201)}"}""",
-            """{"scheduleIntervalMinutes":9}""",
+            """{"scheduleIntervalMinutes":0}""",
             """{"scheduleIntervalMinutes":1441}""",
         ).forEach {
             updateSettings(it).andExpect(status().isBadRequest)
@@ -376,5 +376,15 @@ class PublicationAdminE2ETest {
         history().andExpect(jsonPath("$.data.totalCount").value(4))
             .andExpect(jsonPath("$.data.history[0].action").value("SCHEDULED"))
             .andExpect(jsonPath("$.data.history[0].result").value("FAILURE"))
+
+        // HEAD 가 404 말고 다른 이유(403 등)로 실패하면 올리지 않고 이력도 남기지 않는다
+        storage.failure = null
+        storage.objects.clear()
+        storage.headFailure = IllegalStateException("403 Forbidden")
+        resetLastScheduled()
+        scheduler.reconcile()
+        storage.objects.keys shouldBe emptySet()
+        history().andExpect(jsonPath("$.data.totalCount").value(4))
+        publicationRepository.findById(PublicationFeature.DICTIONARY).get().lastScheduledAt.shouldNotBeNull()
     }
 }

@@ -11,7 +11,7 @@ object PublicationAdminDto {
     class Request {
         /**
          * 넘기지 않은 값은 바꾸지 않는다. s3Prefix 는 앞뒤 공백과 끝 슬래시를 지운 뒤 영문·숫자로 시작하는
-         * 영문·숫자·/_.- 200자 이하이며 // 가 없어야 한다. scheduleIntervalMinutes 는 10~1440. 어기면 400 D-01.
+         * 영문·숫자·/_.- 200자 이하이며 // 가 없어야 한다. scheduleIntervalMinutes 는 1~1440. 어기면 400 D-01.
          */
         data class UpdateSettings(
             val s3Prefix: String? = null,

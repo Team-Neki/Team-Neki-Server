@@ -62,9 +62,10 @@
 - 유일성 : 카테고리 안에서 키워드와 변형어를 통틀어 글자 그대로 UNIQUE. `Photo`와 `photo`는 다른 글자이고, 다른 카테고리와는 겹쳐도 됨
 - 요청 안 중복 : 키워드와 세 목록을 통틀어 같은 글자가 두 번 나오면 400 `D-01`
 - 충돌 : 다른 키워드의 용어와 겹치면 409 `D-21`. 사전 조회 없이 `uk_dictionary_term_category_term` 위반을 바꿔 내려주므로 동시 등록도 같은 응답임
+- 동시 수정 : 키워드 행에 `@Version`(`version` 컬럼)을 둔다. 같은 키워드를 동시에 수정·삭제하면 나중 요청의 `UPDATE`·`DELETE ... WHERE version = ?`가 0 행이 되어 409 `D-25`이고, 그 요청의 변형어 삭제·추가도 함께 롤백됨. 변형어만 바뀐 수정도 키워드 수정 시각을 바꾸므로 버전 검사를 거침
 - 수정 : 변형어 삭제 -> 키워드 글자 변경(flush) -> 새 변형어 저장 순서. 이 순서라 자기 기존 용어를 그대로 두거나 키워드·변형어 자리를 바꿔도 됨. 키워드 `updatedAt`은 변형어만 바뀌어도 갱신
 - 검색 : `query`는 앞뒤 공백을 지우고, 키워드나 변형어 중 하나라도 대소문자 무시 부분일치하면 남김. `%`·`_`는 글자 그대로 찾음. 데이터는 바꾸지 않음
-- 발행 설정 : `s3Prefix`는 앞뒤 공백과 끝 슬래시를 지운 뒤 `^[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$`이고 `//`가 없어야 함. `scheduleIntervalMinutes`는 10~1440. `note`는 앞뒤 공백을 지운 뒤 255자 이하이며 비면 null
+- 발행 설정 : `s3Prefix`는 앞뒤 공백과 끝 슬래시를 지운 뒤 `^[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$`이고 `//`가 없어야 함. `scheduleIntervalMinutes`는 1~1440. `note`는 앞뒤 공백을 지운 뒤 255자 이하이며 비면 null
 
 | 코드 | HTTP | 상황 |
 | --- | --- | --- |
@@ -74,6 +75,7 @@
 | `D-22` `CONFLICT_DICTIONARY_CATEGORY_NAME` | 409 | 이미 있는 카테고리 이름 |
 | `D-23` `DICTIONARY_CATEGORY_NOT_EMPTY` | 400 | 키워드가 있는 카테고리 삭제 |
 | `D-24` `PUBLICATION_UPLOAD_FAILED` | 503 | S3 업로드 실패 |
+| `D-25` `CONFLICT_DICTIONARY_KEYWORD_MODIFIED` | 409 | 다른 요청이 먼저 수정하거나 삭제한 키워드 |
 
 ## 버전 본문
 
@@ -147,7 +149,8 @@ sequenceDiagram
 1. `TB_PUBLICATION` 행을 `FOR UPDATE`로 잡고 `schedule_enabled`, 활성 버전 존재, `last_scheduled_at`이 null 이거나 주기 이상 지났는지 확인합니다. 아니면 아무것도 하지 않습니다.
 2. `last_scheduled_at`을 실행 시각(분 단위로 자름)으로 갱신합니다. 초 단위 흔들림으로 주기가 1분씩 밀리지 않게 하기 위해서입니다.
 3. 지금 prefix 아래 활성 버전 키를 HEAD 해서 `sha256` 메타데이터가 버전 checksum 과 같으면 이력 없이 끝냅니다.
-4. 객체가 없거나, 메타데이터가 다르거나, HEAD 가 실패하면 다시 올리고 `SCHEDULED` 이력(`SUCCESS` 또는 `FAILURE`)을 남깁니다.
+4. 객체가 없거나(404) 메타데이터가 다르면 다시 올리고 `SCHEDULED` 이력(`SUCCESS` 또는 `FAILURE`)을 남깁니다.
+5. HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 ERROR 로그만 남깁니다. 이력을 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 수동 발행·롤백 이력이 묻히기 때문입니다.
 
 분산 락은 없습니다. admin-api 는 replica 1 개이고, 롤링 업데이트로 두 pod 가 잠깐 겹쳐도 행 락과 주기 재확인으로 보통 한쪽만 올립니다. 두 번 올리더라도 같은 키에 같은 본문이라 결과가 같습니다. replica 를 늘리면 ShedLock 같은 락을 두어야 합니다. 테스트 프로파일은 `admin.publication.reconcile-cron: "-"`로 스케줄을 끄고 메서드를 직접 부릅니다.
 

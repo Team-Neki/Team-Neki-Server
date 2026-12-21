@@ -51,9 +51,11 @@ class DictionaryRepositoryAdapter(
         termRepository.deleteVariants(keywordId)
     }
 
-    // 운영 DB 는 FK ON DELETE CASCADE 로도 지우지만, FK 가 없는 H2 테스트 스키마와 결과를 맞추려고 변형어를 먼저 지운다
+    // 운영 DB 는 FK ON DELETE CASCADE 로도 지우지만, FK 가 없는 H2 테스트 스키마와 결과를 맞추려고 변형어를 먼저 지운다.
+    // 버전 충돌을 서비스 안에서 잡도록 바로 flush 한다
     override fun deleteKeyword(keyword: DictionaryTerm) {
         termRepository.deleteVariants(keyword.id!!)
         termRepository.delete(keyword)
+        termRepository.flush()
     }
 }

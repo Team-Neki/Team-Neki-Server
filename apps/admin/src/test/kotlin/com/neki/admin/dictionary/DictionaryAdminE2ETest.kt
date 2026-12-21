@@ -3,6 +3,7 @@ package com.neki.admin.dictionary
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.neki.admin.auth.AdminTestSession
 import com.neki.core.code.ResultCode
+import com.neki.domain.dictionary.repository.DictionaryRepository
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import io.kotest.matchers.shouldBe
@@ -13,6 +14,7 @@ import org.hamcrest.Matchers.notNullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doAnswer
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -20,6 +22,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -52,6 +55,10 @@ class DictionaryAdminE2ETest {
 
     @Autowired
     lateinit var jdbcTemplate: JdbcTemplate
+
+    // 다른 요청이 먼저 커밋한 상황을 키워드를 읽은 직후 버전을 올려 흉내 낸다
+    @MockitoSpyBean
+    lateinit var dictionaryRepository: DictionaryRepository
 
     private lateinit var adminCookie: Cookie
 
@@ -208,6 +215,26 @@ class DictionaryAdminE2ETest {
         mockMvc.perform(delete("/admin/dictionary/keywords/{keywordId}", keywordId).cookie(adminCookie))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+    }
+
+    @Test
+    @DisplayName("키워드를 읽은 뒤 다른 요청이 먼저 고쳤으면 수정·삭제는 409 D-25 이고 변형어는 그대로다")
+    fun staleKeywordIsConflict() {
+        val categoryId: Long = addCategory("브랜드")
+        val keywordId: Long = addKeyword(categoryId, keywordJson("포토이즘", synonyms = listOf("photoism")))
+        // 같은 트랜잭션의 연결로 올리므로 이어지는 UPDATE·DELETE 의 version 조건이 0 행이 된다
+        doAnswer { invocation ->
+            invocation.callRealMethod().also {
+                jdbcTemplate.update("UPDATE TB_DICTIONARY_TERM SET version = version + 1 WHERE id = ?", keywordId)
+            }
+        }.`when`(dictionaryRepository).findKeyword(keywordId)
+
+        putKeyword(keywordId, keywordJson("포토이즘", synonyms = listOf("포이"))).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_DICTIONARY_KEYWORD_MODIFIED.code))
+        mockMvc.perform(delete("/admin/dictionary/keywords/{keywordId}", keywordId).cookie(adminCookie))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.CONFLICT_DICTIONARY_KEYWORD_MODIFIED.code))
+        getKeywords(categoryId).andExpect(jsonPath("$.data.keywords[0].synonyms", contains("photoism")))
     }
 
     @Test

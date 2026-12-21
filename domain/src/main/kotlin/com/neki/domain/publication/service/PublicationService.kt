@@ -96,10 +96,15 @@ class PublicationService(
         if (!publication.isDue(now)) return null
         publication.markScheduled(now)
         val active: PublicationVersion = findVersion(publication.activeVersionId) ?: return null
-        // HEAD 가 실패하면 다르다고 보고 다시 올린다. 업로드도 실패하면 FAILURE 이력이 남는다
-        val stored: String? = runCatching { publicationStorage.headSha256(publication.objectKey(active.version)) }
-            .onFailure { log.warn("[PUBLICATION] head failed feature={}", feature, it) }
-            .getOrNull()
+        // HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 넘어간다.
+        // 이력은 남기지 않는다. 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 수동 발행·롤백 이력이 묻힌다
+        val key: String = publication.objectKey(active.version)
+        val stored: String? = try {
+            publicationStorage.headSha256(key)
+        } catch (e: Exception) {
+            log.error("[PUBLICATION] head failed, skip reconcile feature={} key={}", feature, key, e)
+            return null
+        }
         if (stored == active.checksum) return null
         return upload(publication, active, PublicationAction.SCHEDULED, actorId = null)
     }
@@ -150,7 +155,7 @@ class PublicationService(
     companion object {
         private const val CONTENT_TYPE = "application/json; charset=utf-8"
         private val PREFIX = Regex("[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}")
-        private val SCHEDULE_INTERVAL_MINUTES = 10..1440
+        private val SCHEDULE_INTERVAL_MINUTES = 1..1440
         private const val MAX_NOTE_LENGTH = 255
         private const val MAX_MESSAGE_LENGTH = 500
     }

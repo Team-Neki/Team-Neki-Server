@@ -35,6 +35,7 @@ enum class ResultCode(val code: String, val message: String) {
     CONFLICT_DICTIONARY_CATEGORY_NAME("D-22", "이미 있는 카테고리 이름입니다."),
     DICTIONARY_CATEGORY_NOT_EMPTY("D-23", "키워드가 있는 카테고리는 삭제할 수 없습니다."),
     PUBLICATION_UPLOAD_FAILED("D-24", "S3 업로드에 실패했습니다."),
+    CONFLICT_DICTIONARY_KEYWORD_MODIFIED("D-25", "다른 요청이 먼저 수정하거나 삭제한 키워드입니다. 다시 불러온 뒤 시도해 주세요."),
 
     ACCESS_DENIED_ERROR("D-995", "토큰 권한이 없습니다."),
     MISSING_TOKEN_ERROR("D-996", "토큰이 존재하지 않습니다."),

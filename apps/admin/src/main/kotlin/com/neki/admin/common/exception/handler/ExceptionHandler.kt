@@ -64,6 +64,7 @@ class ExceptionHandler {
         ResultCode.CONFLICT_POSE_SOURCE_KEY,
         ResultCode.CONFLICT_DICTIONARY_TERM,
         ResultCode.CONFLICT_DICTIONARY_CATEGORY_NAME,
+        ResultCode.CONFLICT_DICTIONARY_KEYWORD_MODIFIED,
         -> HttpStatus.CONFLICT
         ResultCode.PUBLICATION_UPLOAD_FAILED -> HttpStatus.SERVICE_UNAVAILABLE
         else -> HttpStatus.BAD_REQUEST
