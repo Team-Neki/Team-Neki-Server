@@ -1,0 +1,60 @@
+name: Migration PR Check
+
+# 필수 검사로 지정할 수 있도록 paths 필터를 두지 않는다. 필터가 있으면 해당 경로를 건드리지 않은 PR 에서
+# 결과가 보고되지 않아 머지가 막힌다. db/migration 을 건드렸는지는 job 안에서 판단하고 아니면 바로 끝난다.
+# edited 는 base 브랜치 변경(stacked PR 을 main 으로 retarget)에도 다시 검사하려고 넣는다.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  migration-pr-check:
+    name: Migration PR Check
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+
+    steps:
+      # 마이그레이션은 apps/migration Job 이 먼저 적용하고 앱은 validate 만 하므로 앱 코드와 별도 PR 로 먼저 머지한다.
+      # 이미 머지된 마이그레이션을 고치면 Flyway checksum 검증이 깨지므로 새 파일 추가만 허용한다.
+      - name: Check migration files are isolated and append-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mig='modules/postgres/src/main/resources/db/migration/'
+          files=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/files" --paginate \
+            --jq '.[] | [.status, .filename, (.previous_filename // "-")] | @tsv')
+          # 파일 목록 API 는 3,000개에서 잘린다. 다 받지 못했으면 검사할 수 없으므로 실패시킨다
+          expected=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.changed_files')
+          listed=$(grep -c . <<<"$files" || true)
+          if [ "$listed" -ne "$expected" ]; then
+            echo "::error::PR 파일 목록($listed개)이 changed_files($expected개)와 달라 전체 파일을 검사할 수 없습니다."
+            exit 1
+          fi
+          touched=$(awk -F'\t' -v m="$mig" 'index($2, m) == 1 || index($3, m) == 1' <<<"$files")
+          [ -z "$touched" ] && exit 0
+
+          fail=0
+          changed=$(awk -F'\t' '$1 != "added"' <<<"$touched")
+          if [ -n "$changed" ]; then
+            echo "::error::이미 있는 마이그레이션은 수정·삭제·이름 변경하지 않고 새 버전 파일로 고칩니다."
+            echo "$changed"
+            fail=1
+          fi
+          # 마이그레이션 SQL, docs/, 테스트용 seed(db/*test-migration/)만 함께 둘 수 있다.
+          # 이름이 바뀐 파일은 이전 경로도 본다 (앱 소스를 docs/ 로 옮겨 규칙을 피하지 못하게)
+          others=$(awk -F'\t' -v m="$mig" '
+            function allowed(p) {
+              return index(p, m) == 1 || index(p, "docs/") == 1 \
+                || p ~ /^apps\/[^\/]+\/src\/test\/resources\/db\/[^\/]*test-migration\//
+            }
+            !allowed($2) || ($3 != "-" && !allowed($3))' <<<"$files")
+          if [ -n "$others" ]; then
+            echo "::error::마이그레이션 PR 에는 db/migration SQL, docs/, 테스트 seed(db/*test-migration/)만 넣습니다. 앱 코드는 별도 PR 로 올립니다."
+            echo "::error::마이그레이션 PR 이 squash 머지된 뒤 이 오류가 나면 앱 PR 브랜치에 main 을 병합(또는 git rebase --onto main <마이그레이션 브랜치>)해 SQL 이 diff 에서 빠지게 합니다."
+            echo "$others"
+            fail=1
+          fi
+          exit $fail
