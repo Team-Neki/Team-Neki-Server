@@ -172,3 +172,7 @@ sequenceDiagram
 ## 다음 단계
 
 검색 서버와 Workflow 가 활성 버전 파일을 읽는 연동은 다음 단계입니다. 활성 버전의 단일 기준이 DB 이므로, 소비자는 활성 버전 키(`TB_PUBLICATION.active_version_id` -> `TB_PUBLICATION_VERSION.s3_key`)를 어떻게 전달받을지부터 정해야 합니다.
+
+- 같은 DB 에 붙는 소비자(apps/batch 의 searchIndexJob 등)는 S3 없이 `TB_PUBLICATION_VERSION.content` 를 바로 읽을 수 있습니다. checksum 도 같은 행에 있습니다.
+- S3 에서 읽는 소비자는 현재 prefix 로 키를 다시 만들지 말고 `s3_key` 를 씁니다. prefix 를 바꾼 직후에는 둘이 다릅니다.
+- 같은 term 이 다른 카테고리에 동시에 있을 수 있으므로 소비자는 카테고리 단위로 확장합니다.
