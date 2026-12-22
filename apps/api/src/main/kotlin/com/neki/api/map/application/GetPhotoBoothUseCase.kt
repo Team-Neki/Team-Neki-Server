@@ -4,6 +4,7 @@ import com.neki.api.map.application.dto.MapResult
 import com.neki.api.map.application.dto.PhotoBoothAssembler
 import com.neki.core.annotation.UseCase
 import com.neki.core.transaction.TransactionRunner
+import com.neki.domain.map.PhotoBoothOrderPolicy
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothView
@@ -25,7 +26,7 @@ class GetPhotoBoothUseCase(
 ) {
 
     /**
-     * 다각형 기준으로 포토부스 조회
+     * 다각형 기준으로 포토부스 조회. 순서는 [PhotoBoothOrderPolicy] 이고, 사용자 위치를 받았을 때만 거리를 잰다
      */
     fun execute(query: MapQuery.GetPolygonLocation): MapResult.GetPolygonPhotoBooths = transactionRunner.readOnly {
         val photoBooths: List<PhotoBoothView> = photoBoothRepository.listPolygonPhotoBooths(
@@ -34,12 +35,15 @@ class GetPhotoBoothUseCase(
         )
 
         if (photoBooths.isEmpty()) {
-            return@readOnly MapResult.GetPolygonPhotoBooths(emptyList(), emptySet())
+            return@readOnly MapResult.GetPolygonPhotoBooths(emptyList(), emptyMap(), emptySet())
         }
 
+        val distances: Map<PhotoBoothKey, Int> = query.userLocation
+            ?.let { userLocation -> photoBooths.associate { it.key to it.distanceFrom(userLocation) } }
+            .orEmpty()
         val favoriteKeys: Set<PhotoBoothKey> = mapService.getFavoritedPhotoBoothKeys(query.userId)
 
-        MapResult.GetPolygonPhotoBooths(photoBooths, favoriteKeys)
+        MapResult.GetPolygonPhotoBooths(PhotoBoothOrderPolicy.sort(photoBooths, distances), distances, favoriteKeys)
     }
 
     /**
