@@ -53,7 +53,7 @@ jobs:
             !allowed($2) || ($3 != "-" && !allowed($3))' <<<"$files")
           if [ -n "$others" ]; then
             echo "::error::마이그레이션 PR 에는 db/migration SQL, docs/, 테스트 seed(db/*test-migration/)만 넣습니다. 앱 코드는 별도 PR 로 올립니다."
-            echo "::error::마이그레이션 PR 이 squash 머지된 뒤 이 오류가 나면 앱 PR 브랜치에 main 을 병합(또는 rebase --onto main)해 SQL 이 diff 에서 빠지게 합니다."
+            echo "::error::마이그레이션 PR 이 squash 머지된 뒤 이 오류가 나면 앱 PR 브랜치에 main 을 병합(또는 git rebase --onto main <마이그레이션 브랜치>)해 SQL 이 diff 에서 빠지게 합니다."
             echo "$others"
             fail=1
           fi
