@@ -107,6 +107,23 @@ class DictionaryAdminController(private val facade: AdminDictionaryFacade) {
         ),
     )
 
+    @Operation(
+        summary = "키워드 일괄 등록",
+        description = """
+            CSV 업로드용. 카테고리는 이름으로 찾고, 같은 카테고리에 같은 키워드가 있으면 세 목록을 통째로 바꾼다.
+            한 행이라도 틀리면(없는 카테고리, 글자 규칙 위반, 다른 키워드·다른 행과 글자 겹침) 아무것도 저장하지 않고
+            200 에 errors 로 행별 사유를 준다. rows 가 비었거나 1000행을 넘으면 400 D-01 이다.
+        """,
+    )
+    @PostMapping("/keywords/bulk")
+    fun bulkUpsertKeywords(
+        @RequestBody request: DictionaryAdminDto.Request.BulkKeywords,
+    ): BaseResponse<DictionaryAdminDto.Response.BulkKeywords> = BaseResponse(
+        data = DictionaryAdminConverter.toResponse(
+            facade.bulkUpsertKeywords(DictionaryAdminConverter.toBulkCommand(request)),
+        ),
+    )
+
     @Operation(summary = "키워드 삭제", description = "변형어도 함께 지운다.")
     @DeleteMapping("/keywords/{keywordId}")
     fun deleteKeyword(@PathVariable keywordId: Long): BaseResponse<Any> {
