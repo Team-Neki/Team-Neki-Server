@@ -3,7 +3,7 @@ package com.neki.domain.dictionary.service
 import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
-import com.neki.domain.dictionary.dto.DictionaryBulkResult
+import com.neki.domain.dictionary.dto.DictionaryBulkReport
 import com.neki.domain.dictionary.dto.DictionaryCommand
 import com.neki.domain.dictionary.dto.DictionaryQuery
 import com.neki.domain.dictionary.models.DictionaryCategory
@@ -102,7 +102,7 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
      * 같은 요청에서 그 다른 키워드도 함께 바꿔 겹침이 풀리는 경우까지 따지지는 않는다.
      * ponytail: 사전 전체 용어를 메모리에 올려 겹침을 본다 (getSnapshot 과 같은 한계).
      */
-    fun bulkUpsertKeywords(command: DictionaryCommand.BulkUpsertKeywords): DictionaryBulkResult {
+    fun bulkUpsertKeywords(command: DictionaryCommand.BulkUpsertKeywords): DictionaryBulkReport {
         if (command.rows.isEmpty() || command.rows.size > MAX_BULK_ROWS) {
             throw BusinessException(ResultCode.INVALID_PARAMETER)
         }
@@ -119,7 +119,7 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
         }
         val seen: MutableMap<Pair<Long, String>, Int> = mutableMapOf()
         val plans: MutableList<BulkPlan> = mutableListOf()
-        val errors: MutableList<DictionaryBulkResult.RowError> = mutableListOf()
+        val errors: MutableList<DictionaryBulkReport.RowError> = mutableListOf()
 
         command.rows.forEachIndexed { index, row ->
             val rowNo: Int = index + 1
@@ -140,13 +140,13 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
                 }
             }
             if (error != null) {
-                errors += DictionaryBulkResult.RowError(rowNo, error)
+                errors += DictionaryBulkReport.RowError(rowNo, error)
             } else {
                 terms.forEach { seen[categoryId!! to it.second] = rowNo }
                 plans += BulkPlan(categoryId!!, target, terms)
             }
         }
-        if (errors.isNotEmpty()) return DictionaryBulkResult(0, 0, errors)
+        if (errors.isNotEmpty()) return DictionaryBulkReport(0, 0, errors)
 
         val updates: List<BulkPlan> = plans.filter { it.target != null }
         modifiedConcurrently {
@@ -168,7 +168,7 @@ class DictionaryService(private val dictionaryRepository: DictionaryRepository) 
                 )
             }
         }
-        return DictionaryBulkResult(plans.size - updates.size, updates.size, emptyList())
+        return DictionaryBulkReport(plans.size - updates.size, updates.size, emptyList())
     }
 
     private class BulkPlan(
