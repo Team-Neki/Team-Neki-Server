@@ -327,6 +327,77 @@ class DictionaryAdminE2ETest {
             .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
     }
 
+    private fun bulkRow(
+        category: String,
+        keyword: String,
+        synonyms: List<String?> = emptyList(),
+        typos: List<String?> = emptyList(),
+        abbreviations: List<String?> = emptyList(),
+    ) = mapOf(
+        "category" to category,
+        "keyword" to keyword,
+        "synonyms" to synonyms,
+        "typos" to typos,
+        "abbreviations" to abbreviations,
+    )
+
+    private fun postBulk(vararg rows: Map<String, Any?>): ResultActions = mockMvc.perform(
+        post("/admin/dictionary/keywords/bulk").cookie(adminCookie)
+            .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(mapOf("rows" to rows))),
+    )
+
+    @Test
+    @DisplayName("일괄 등록은 카테고리 이름으로 키워드를 넣고, 같은 키워드가 있으면 세 목록을 통째로 바꾼다")
+    fun bulkCreatesAndReplaces() {
+        val brandId: Long = addCategory("브랜드")
+        val subwayId: Long = addCategory("지하철")
+        addKeyword(brandId, keywordJson("포토이즘", synonyms = listOf("포토 이즘"), typos = listOf("포토이줌")))
+
+        postBulk(
+            bulkRow(" 지하철 ", "강남역", synonyms = listOf("강남")),
+            bulkRow("브랜드", " 포토이즘 ", synonyms = listOf("포토 이즘", "photoism"), abbreviations = listOf("포이")),
+            bulkRow("브랜드", "인생네컷", typos = listOf("인생네컨")),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.created").value(2))
+            .andExpect(jsonPath("$.data.updated").value(1))
+            .andExpect(jsonPath("$.data.errors", empty<Any>()))
+
+        getKeywords(brandId)
+            .andExpect(jsonPath("$.data.keywords[*].keyword", contains("인생네컷", "포토이즘")))
+            .andExpect(jsonPath("$.data.keywords[1].synonyms", contains("포토 이즘", "photoism")))
+            .andExpect(jsonPath("$.data.keywords[1].typos", empty<Any>()))
+            .andExpect(jsonPath("$.data.keywords[1].abbreviations", contains("포이")))
+            .andExpect(jsonPath("$.data.keywords[0].typos", contains("인생네컨")))
+        getKeywords(subwayId).andExpect(jsonPath("$.data.keywords[0].synonyms", contains("강남")))
+    }
+
+    @Test
+    @DisplayName("일괄 등록에서 한 행이라도 틀리면 아무것도 저장하지 않고 행별 사유를 돌려준다")
+    fun bulkRejectsWholeRequestOnRowErrors() {
+        val brandId: Long = addCategory("브랜드")
+        addKeyword(brandId, keywordJson("포토이즘", synonyms = listOf("포토 이즘")))
+        val before: Long = termCount()
+
+        postBulk(
+            bulkRow("브랜드", "하루필름"),
+            bulkRow("없는카테고리", "강남역"),
+            bulkRow("브랜드", "포토그레이", synonyms = listOf("포토 이즘")),
+            bulkRow("브랜드", "포토시그니처", synonyms = listOf("하루필름")),
+            bulkRow("브랜드", "인생네컷", synonyms = listOf("인생네컷")),
+            bulkRow("브랜드", "플랜비", typos = listOf(null)),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.created").value(0))
+            .andExpect(jsonPath("$.data.updated").value(0))
+            .andExpect(jsonPath("$.data.errors[*].row", contains(2, 3, 4, 5, 6)))
+            .andExpect(jsonPath("$.data.errors[0].message").value("없는 카테고리입니다: 없는카테고리"))
+            .andExpect(jsonPath("$.data.errors[1].message").value("'포토 이즘' 은 키워드 '포토이즘' 에 이미 있습니다"))
+            .andExpect(jsonPath("$.data.errors[2].message").value("'하루필름' 이 1행과 겹칩니다"))
+        termCount() shouldBe before
+
+        postBulk().andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
+    }
+
     @Test
     @DisplayName("비로그인은 401, ADMIN 이 아닌 사용자는 403 이다")
     fun requiresAdmin() {

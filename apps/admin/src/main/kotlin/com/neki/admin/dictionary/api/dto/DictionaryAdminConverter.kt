@@ -37,6 +37,26 @@ object DictionaryAdminConverter {
         terms(request.abbreviations),
     )
 
+    fun toBulkCommand(request: DictionaryAdminDto.Request.BulkKeywords): DictionaryCommand.BulkUpsertKeywords =
+        DictionaryCommand.BulkUpsertKeywords(
+            request.rows.map {
+                DictionaryCommand.BulkKeyword(
+                    it.category,
+                    it.keyword,
+                    terms(it.synonyms),
+                    terms(it.typos),
+                    terms(it.abbreviations),
+                )
+            },
+        )
+
+    fun toResponse(result: AdminDictionaryResult.BulkKeywords): DictionaryAdminDto.Response.BulkKeywords =
+        DictionaryAdminDto.Response.BulkKeywords(
+            result.created,
+            result.updated,
+            result.errors.map { DictionaryAdminDto.Response.RowError(it.row, it.message) },
+        )
+
     fun toResponse(result: AdminDictionaryResult.CategoryInfo): DictionaryAdminDto.Response.CategoryInfo =
         DictionaryAdminDto.Response.CategoryInfo(result.id, result.name, result.keywordCount)
 

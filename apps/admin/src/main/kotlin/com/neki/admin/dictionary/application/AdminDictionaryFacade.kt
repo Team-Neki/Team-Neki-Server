@@ -2,6 +2,7 @@ package com.neki.admin.dictionary.application
 
 import com.neki.admin.dictionary.application.dto.AdminDictionaryResult
 import com.neki.core.domain.vo.CountedPage
+import com.neki.domain.dictionary.dto.DictionaryBulkReport
 import com.neki.domain.dictionary.dto.DictionaryCommand
 import com.neki.domain.dictionary.dto.DictionaryQuery
 import com.neki.domain.dictionary.models.DictionaryCategory
@@ -48,6 +49,16 @@ class AdminDictionaryFacade(private val dictionaryService: DictionaryService) {
     @Transactional
     fun deleteKeyword(command: DictionaryCommand.DeleteKeyword) {
         dictionaryService.deleteKeyword(command)
+    }
+
+    @Transactional
+    fun bulkUpsertKeywords(command: DictionaryCommand.BulkUpsertKeywords): AdminDictionaryResult.BulkKeywords {
+        val result: DictionaryBulkReport = dictionaryService.bulkUpsertKeywords(command)
+        return AdminDictionaryResult.BulkKeywords(
+            result.created,
+            result.updated,
+            result.errors.map { AdminDictionaryResult.RowError(it.row, it.message) },
+        )
     }
 
     private fun categoryInfo(category: DictionaryCategory, counts: Map<Long, Long>) =

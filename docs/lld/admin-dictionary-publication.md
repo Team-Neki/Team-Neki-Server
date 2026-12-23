@@ -46,6 +46,7 @@
 | POST | `/admin/dictionary/categories/{categoryId}/keywords` | 키워드 추가 (201) |
 | PUT | `/admin/dictionary/keywords/{keywordId}` | 키워드 글자와 세 목록을 통째로 교체 |
 | DELETE | `/admin/dictionary/keywords/{keywordId}` | 키워드 삭제. 변형어도 함께 지움 |
+| POST | `/admin/dictionary/keywords/bulk` | 키워드 일괄 등록 (CSV 업로드용, BACKEND-331) |
 | GET | `/admin/publications/{feature}` | 발행 설정과 활성 버전 |
 | PATCH | `/admin/publications/{feature}` | `s3Prefix`·`scheduleEnabled`·`scheduleIntervalMinutes` 중 넘긴 값만 변경 |
 | GET | `/admin/publications/{feature}/versions` | 버전 목록 (버전 내림차순) |
@@ -64,6 +65,7 @@
 - 충돌 : 다른 키워드의 용어와 겹치면 409 `D-21`. 사전 조회 없이 `uk_dictionary_term_category_term` 위반을 바꿔 내려주므로 동시 등록도 같은 응답임
 - 동시 수정 : 키워드 행에 `@Version`(`version` 컬럼)을 둔다. 같은 키워드를 동시에 수정·삭제하면 나중 요청의 `UPDATE`·`DELETE ... WHERE version = ?`가 0 행이 되어 409 `D-25`이고, 그 요청의 변형어 삭제·추가도 함께 롤백됨. 변형어만 바뀐 수정도 키워드 수정 시각을 바꾸므로 버전 검사를 거침
 - 수정 : 변형어 삭제 -> 키워드 글자 변경(flush) -> 새 변형어 저장 순서. 이 순서라 자기 기존 용어를 그대로 두거나 키워드·변형어 자리를 바꿔도 됨. 키워드 `updatedAt`은 변형어만 바뀌어도 갱신
+- 일괄 등록 : `rows` 1~1000행, 행마다 `category`(이름)·`keyword`·세 목록. CSV 파싱은 어드민 웹이 한다. 같은 카테고리에 같은 키워드가 있으면 세 목록을 통째로 바꾸고(`updated`), 없으면 추가(`created`). 없는 카테고리, 글자 규칙 위반, 다른 키워드의 용어와 겹침, 다른 행과 겹침이 한 행이라도 있으면 아무것도 저장하지 않고 200 에 `errors: [{ row, message }]`를 준다. `row`는 `rows`의 1부터 센 순번. 같은 요청에서 다른 키워드도 함께 바꿔 겹침이 풀리는 경우는 따지지 않고 오류로 본다
 - 검색 : `query`는 앞뒤 공백을 지우고, 키워드나 변형어 중 하나라도 대소문자 무시 부분일치하면 남김. `%`·`_`는 글자 그대로 찾음. 데이터는 바꾸지 않음
 - 발행 설정 : `s3Prefix`는 앞뒤 공백과 끝 슬래시를 지운 뒤 `^[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$`이고 `//`가 없어야 함. `scheduleIntervalMinutes`는 1~1440. `note`는 앞뒤 공백을 지운 뒤 255자 이하이며 비면 null
 

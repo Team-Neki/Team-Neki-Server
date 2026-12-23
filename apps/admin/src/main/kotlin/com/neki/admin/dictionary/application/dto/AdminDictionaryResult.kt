@@ -15,4 +15,8 @@ object AdminDictionaryResult {
         val abbreviations: List<String>,
         val updatedAt: LocalDateTime,
     )
+
+    data class BulkKeywords(val created: Int, val updated: Int, val errors: List<RowError>)
+
+    data class RowError(val row: Int, val message: String)
 }

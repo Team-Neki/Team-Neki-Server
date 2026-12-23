@@ -33,6 +33,19 @@ object DictionaryAdminDto {
             val abbreviations: List<String?> = emptyList(),
         )
 
+        /**
+         * 일괄 등록. 행마다 SaveKeyword 와 같은 규칙이고 category 는 카테고리 이름이다. 1~1000행.
+         */
+        data class BulkKeywords(val rows: List<BulkKeyword>)
+
+        data class BulkKeyword(
+            val category: String,
+            val keyword: String,
+            val synonyms: List<String?> = emptyList(),
+            val typos: List<String?> = emptyList(),
+            val abbreviations: List<String?> = emptyList(),
+        )
+
         companion object {
             const val DEFAULT_PAGE = 0
             const val DEFAULT_SIZE = 20
@@ -55,5 +68,10 @@ object DictionaryAdminDto {
             val abbreviations: List<String>,
             val updatedAt: LocalDateTime,
         )
+
+        // errors 가 비어 있으면 모두 저장했고, 있으면 아무것도 저장하지 않았다. row 는 요청 rows 의 1부터 센 순번
+        data class BulkKeywords(val created: Int, val updated: Int, val errors: List<RowError>)
+
+        data class RowError(val row: Int, val message: String)
     }
 }

@@ -40,4 +40,17 @@ object DictionaryCommand {
     ) : KeywordTerms
 
     data class DeleteKeyword(val keywordId: Long)
+
+    /**
+     * 일괄 등록 한 행. 카테고리는 이름으로 찾는다.
+     */
+    data class BulkKeyword(
+        val category: String,
+        override val keyword: String,
+        override val synonyms: List<String>,
+        override val typos: List<String>,
+        override val abbreviations: List<String>,
+    ) : KeywordTerms
+
+    data class BulkUpsertKeywords(val rows: List<BulkKeyword>)
 }
