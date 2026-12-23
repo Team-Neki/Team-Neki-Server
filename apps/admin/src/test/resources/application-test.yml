@@ -54,3 +54,8 @@ aws:
     access-key: test
     secret-key: test
     bucket: test
+
+admin:
+  publication:
+    # 테스트가 PublicationReconcileScheduler.reconcile 을 직접 부른다. 다른 테스트 도중 매분 실행이 끼어들지 않게 끈다
+    reconcile-cron: "-"
