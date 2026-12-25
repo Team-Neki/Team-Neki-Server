@@ -4,18 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.neki.admin.auth.AdminTestSession
-import com.neki.admin.publication.infra.scheduler.PublicationReconcileScheduler
 import com.neki.core.code.ResultCode
-import com.neki.domain.publication.external.PublicationStorage
+import com.neki.core.exception.BusinessException
 import com.neki.domain.publication.infra.persist.jpa.JpaPublicationRepository
 import com.neki.domain.publication.infra.persist.jpa.JpaPublicationVersionRepository
-import com.neki.domain.publication.infra.storage.fake.FakePublicationStorageAdapter
 import com.neki.domain.publication.models.Publication
 import com.neki.domain.publication.models.PublicationFeature
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import com.neki.domain.user.models.User
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldStartWith
@@ -43,7 +40,7 @@ import java.security.MessageDigest
 import java.util.HexFormat
 
 /**
- * description    : 사전 버전 만들기·S3 발행·롤백·스케줄 정합 맞추기 E2E 테스트 (가짜 저장소 사용)
+ * description    : 사전 버전 만들기·발행 요청·설정 E2E 테스트. 업로드·롤백·스케줄 실행은 apps/batch 의 DictionaryPublishJobTest 가 본다
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -72,13 +69,7 @@ class PublicationAdminE2ETest {
     lateinit var versionRepository: JpaPublicationVersionRepository
 
     @Autowired
-    lateinit var publicationStorage: PublicationStorage
-
-    @Autowired
-    lateinit var scheduler: PublicationReconcileScheduler
-
-    private val storage: FakePublicationStorageAdapter
-        get() = publicationStorage as FakePublicationStorageAdapter
+    lateinit var runner: FakePublicationRunner
 
     private lateinit var admin: User
     private lateinit var adminCookie: Cookie
@@ -94,7 +85,7 @@ class PublicationAdminE2ETest {
         ).forEach { jdbcTemplate.update("DELETE FROM $it") }
         // 운영은 V55 가 넣는 행이다. H2 테스트 스키마는 엔티티로 만들어 직접 넣는다
         publicationRepository.save(Publication(PublicationFeature.DICTIONARY, "search/dictionary", false, 60))
-        storage.clear()
+        runner.clear()
         admin = AdminTestSession.createUser(userRepository, RoleType.ADMIN.role)
         adminCookie = AdminTestSession.login(sessions, admin).cookie
     }
@@ -228,82 +219,31 @@ class PublicationAdminE2ETest {
     }
 
     @Test
-    @DisplayName("발행은 S3 에 올린 뒤 활성 버전을 바꾸고 PUBLISH 이력을 남기며, prefix 변경은 다음 발행부터 쓴다")
-    fun publishSetsActiveAndRecordsHistory() {
-        addKeyword(addCategory("브랜드"), "인생네컷")
+    @DisplayName("발행은 Prefect 에 실행을 요청만 하고 202 로 실행 id 를 돌려주며, 없는 버전은 요청하지 않는다")
+    fun publishRequestsRun() {
         createVersion().andExpect(status().isCreated)
+
+        publish(1).andExpect(status().isAccepted)
+            .andExpect(jsonPath("$.data.runId").value("run-1"))
+        runner.requests shouldBe listOf(FakePublicationRunner.Request(PublicationFeature.DICTIONARY, 1, admin.id))
+        // 업로드와 이력은 실행(batch 잡)이 남긴다
         mockMvc.perform(get("/admin/publications/dictionary").cookie(adminCookie))
             .andExpect(jsonPath("$.data.activeVersion").value(nullValue()))
-            .andExpect(jsonPath("$.data.lastScheduledAt").value(nullValue()))
-
-        val key = "search/dictionary/versions/1/dictionary.json"
-        publish(1).andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.feature").value("DICTIONARY"))
-            .andExpect(jsonPath("$.data.s3Prefix").value("search/dictionary"))
-            .andExpect(jsonPath("$.data.activeVersion.version").value(1))
-            .andExpect(jsonPath("$.data.activeVersion.active").value(true))
-            .andExpect(jsonPath("$.data.activeVersion.s3Key").value(key))
-        val version = versionRepository.findAll().single()
-        val stored: FakePublicationStorageAdapter.StoredObject = storage.objects.getValue(key)
-        String(stored.body, Charsets.UTF_8) shouldBe version.content
-        stored.contentType shouldBe "application/json; charset=utf-8"
-        stored.sha256 shouldBe version.checksum
-        history().andExpect(jsonPath("$.data.totalCount").value(1))
-            .andExpect(jsonPath("$.data.history[0].action").value("PUBLISH"))
-            .andExpect(jsonPath("$.data.history[0].version").value(1))
-            .andExpect(jsonPath("$.data.history[0].result").value("SUCCESS"))
-            .andExpect(jsonPath("$.data.history[0].message").value(nullValue()))
-            .andExpect(jsonPath("$.data.history[0].actor").value(admin.email))
-            .andExpect(jsonPath("$.data.history[0].s3Key").value(key))
-
-        // prefix 만 바꾸면 올리지 않고, 활성 버전을 다시 발행하면 새 prefix 에 PUBLISH 로 올린다
-        updateSettings("""{"s3Prefix":" dict/v2// "}""").andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.s3Prefix").value("dict/v2"))
-        storage.objects.keys shouldBe setOf(key)
-        publish(1).andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.activeVersion.s3Key").value("dict/v2/versions/1/dictionary.json"))
-        history().andExpect(jsonPath("$.data.history[*].action", contains("PUBLISH", "PUBLISH")))
-            .andExpect(jsonPath("$.data.history[0].s3Key").value("dict/v2/versions/1/dictionary.json"))
+        history().andExpect(jsonPath("$.data.totalCount").value(0))
 
         publish(99).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.NOT_FOUND.code))
+        runner.requests.size shouldBe 1
     }
 
     @Test
-    @DisplayName("활성 버전보다 낮은 버전을 발행하면 ROLLBACK 이력을 남긴다")
-    fun publishLowerVersionIsRollback() {
+    @DisplayName("Prefect 에 실행을 요청하지 못하면 503 D-24 다")
+    fun publishRequestFailure() {
         createVersion().andExpect(status().isCreated)
-        createVersion().andExpect(status().isCreated)
+        runner.failure = BusinessException(ResultCode.PUBLICATION_REQUEST_FAILED)
 
-        publish(2).andExpect(status().isOk)
-        publish(1).andExpect(status().isOk).andExpect(jsonPath("$.data.activeVersion.version").value(1))
-
-        history().andExpect(jsonPath("$.data.history[*].action", contains("ROLLBACK", "PUBLISH")))
-            .andExpect(jsonPath("$.data.history[*].version", contains(1, 2)))
-        mockMvc.perform(get("/admin/publications/dictionary/versions").cookie(adminCookie))
-            .andExpect(jsonPath("$.data.versions[*].active", contains(false, true)))
-    }
-
-    @Test
-    @DisplayName("업로드에 실패하면 503 D-24 이고 FAILURE 이력은 남기며 활성 버전은 그대로다")
-    fun uploadFailureKeepsActiveVersion() {
-        createVersion().andExpect(status().isCreated)
-        createVersion().andExpect(status().isCreated)
-        publish(1).andExpect(status().isOk)
-
-        storage.failure = IllegalStateException("S3 down")
-        publish(2).andExpect(status().isServiceUnavailable)
-            .andExpect(jsonPath("$.resultCode").value(ResultCode.PUBLICATION_UPLOAD_FAILED.code))
-
-        mockMvc.perform(get("/admin/publications/dictionary").cookie(adminCookie))
-            .andExpect(jsonPath("$.data.activeVersion.version").value(1))
-        history().andExpect(jsonPath("$.data.totalCount").value(2))
-            .andExpect(jsonPath("$.data.history[0].action").value("PUBLISH"))
-            .andExpect(jsonPath("$.data.history[0].version").value(2))
-            .andExpect(jsonPath("$.data.history[0].result").value("FAILURE"))
-            .andExpect(jsonPath("$.data.history[0].message").value("S3 down"))
-            .andExpect(jsonPath("$.data.history[0].s3Key").value("search/dictionary/versions/2/dictionary.json"))
-        versionRepository.findByFeatureAndVersion(PublicationFeature.DICTIONARY, 2)!!.s3Key shouldBe null
+        publish(1).andExpect(status().isServiceUnavailable)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.PUBLICATION_REQUEST_FAILED.code))
     }
 
     @Test
@@ -332,59 +272,5 @@ class PublicationAdminE2ETest {
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
         createVersion("가".repeat(256)).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
-    }
-
-    @Test
-    @DisplayName("스케줄러는 활성 버전이 S3 에 없거나 내용이 다르면 다시 올려 SCHEDULED 이력을 남기고, 같으면 남기지 않는다")
-    fun schedulerReconcilesActiveVersion() {
-        createVersion().andExpect(status().isCreated)
-        publish(1).andExpect(status().isOk)
-        val key = "search/dictionary/versions/1/dictionary.json"
-        val resetLastScheduled = { jdbcTemplate.update("UPDATE TB_PUBLICATION SET last_scheduled_at = NULL") }
-
-        // 스케줄이 꺼져 있으면 보지 않는다
-        storage.objects.clear()
-        scheduler.reconcile()
-        storage.objects.keys shouldBe emptySet()
-
-        updateSettings("""{"scheduleEnabled":true}""").andExpect(status().isOk)
-        scheduler.reconcile()
-        storage.objects.getValue(key).sha256 shouldBe versionRepository.findAll().single().checksum
-        history().andExpect(jsonPath("$.data.totalCount").value(2))
-            .andExpect(jsonPath("$.data.history[0].action").value("SCHEDULED"))
-            .andExpect(jsonPath("$.data.history[0].result").value("SUCCESS"))
-            .andExpect(jsonPath("$.data.history[0].actor").value(nullValue()))
-        publicationRepository.findById(PublicationFeature.DICTIONARY).get().lastScheduledAt.shouldNotBeNull()
-
-        // 주기(60분)가 되지 않았으면 다시 보지 않는다
-        storage.objects.clear()
-        scheduler.reconcile()
-        storage.objects.keys shouldBe emptySet()
-
-        // 같은 내용이 있으면 이력을 남기지 않지만 확인 시각은 갱신한다
-        publish(1).andExpect(status().isOk)
-        resetLastScheduled()
-        scheduler.reconcile()
-        history().andExpect(jsonPath("$.data.totalCount").value(3))
-        publicationRepository.findById(PublicationFeature.DICTIONARY).get().lastScheduledAt.shouldNotBeNull()
-
-        // 내용이 다르면 다시 올리고, 업로드가 실패해도 FAILURE 이력만 남기고 스케줄러는 멈추지 않는다
-        storage.put(key, ByteArray(0), "application/json", "other")
-        storage.failure = IllegalStateException("S3 down")
-        resetLastScheduled()
-        scheduler.reconcile()
-        history().andExpect(jsonPath("$.data.totalCount").value(4))
-            .andExpect(jsonPath("$.data.history[0].action").value("SCHEDULED"))
-            .andExpect(jsonPath("$.data.history[0].result").value("FAILURE"))
-
-        // HEAD 가 404 말고 다른 이유(403 등)로 실패하면 올리지 않고 이력도 남기지 않는다
-        storage.failure = null
-        storage.objects.clear()
-        storage.headFailure = IllegalStateException("403 Forbidden")
-        resetLastScheduled()
-        scheduler.reconcile()
-        storage.objects.keys shouldBe emptySet()
-        history().andExpect(jsonPath("$.data.totalCount").value(4))
-        publicationRepository.findById(PublicationFeature.DICTIONARY).get().lastScheduledAt.shouldNotBeNull()
     }
 }

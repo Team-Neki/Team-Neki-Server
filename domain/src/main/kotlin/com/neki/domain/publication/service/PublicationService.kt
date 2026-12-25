@@ -32,6 +32,9 @@ class PublicationService(
 
     fun findVersion(id: Long?): PublicationVersion? = id?.let { publicationRepository.findVersion(it) }
 
+    fun getVersion(feature: PublicationFeature, version: Int): PublicationVersion =
+        publicationRepository.findVersion(feature, version) ?: throw BusinessException(ResultCode.NOT_FOUND)
+
     fun updateSettings(command: PublicationCommand.UpdateSettings): Publication {
         val interval: Int? = command.scheduleIntervalMinutes
         if (interval != null && interval !in SCHEDULE_INTERVAL_MINUTES) {
@@ -71,12 +74,11 @@ class PublicationService(
 
     /**
      * 활성 버전보다 낮은 버전이면 ROLLBACK, 그 밖(활성 버전 재발행 포함)은 PUBLISH 다.
-     * 업로드에 실패해도 던지지 않고 FAILURE 이력을 돌려준다. 호출하는 쪽이 이력을 커밋한 뒤 실패 응답을 낸다.
+     * 업로드에 실패해도 던지지 않고 FAILURE 이력을 돌려준다. 호출하는 쪽(batch 잡)이 이력을 커밋한 뒤 실패로 끝낸다.
      */
     fun publish(command: PublicationCommand.Publish): PublicationHistory {
         val publication: Publication = lock(command.feature)
-        val target: PublicationVersion = publicationRepository.findVersion(command.feature, command.version)
-            ?: throw BusinessException(ResultCode.NOT_FOUND)
+        val target: PublicationVersion = getVersion(command.feature, command.version)
         val activeVersion: Int? = findVersion(publication.activeVersionId)?.version
         val rollback: Boolean = activeVersion != null && target.version < activeVersion
         return upload(
@@ -97,22 +99,16 @@ class PublicationService(
         if (!publication.isDue(now)) return null
         publication.markScheduled(now)
         val active: PublicationVersion = findVersion(publication.activeVersionId) ?: return null
-        // HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 넘어간다.
-        // 이력은 남기지 않는다. 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 수동 발행·롤백 이력이 묻힌다
-        val key: String = publication.objectKey(active.version)
-        val stored: String? = try {
-            publicationStorage.headSha256(key)
-        } catch (e: Exception) {
-            log.error("[PUBLICATION] head failed, skip reconcile feature={} key={}", feature, key, e)
-            return null
-        }
+        // HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 그대로 던진다.
+        // 이력은 남기지 않는다(권한 문제가 풀릴 때까지 주기마다 쌓여 수동 발행·롤백 이력이 묻힌다). 실행이 실패하는 것으로 알린다
+        val stored: String? = publicationStorage.headSha256(publication.objectKey(active.version))
         if (stored == active.checksum) return null
         return upload(publication, active, PublicationAction.SCHEDULED, actorId = null)
     }
 
     /**
      * 업로드에 성공한 뒤에만 활성 버전과 버전의 s3Key 를 바꾼다.
-     * ponytail: S3 호출 동안 발행 설정 행 락과 DB 커넥션을 잡는다. 관리자 수동 발행과 분 단위 스케줄뿐이라 감수한다.
+     * ponytail: S3 호출 동안 발행 설정 행 락과 DB 커넥션을 잡는다. batch 잡 하나가 한 번 올리는 경로뿐이라 감수한다.
      */
     private fun upload(
         publication: Publication,

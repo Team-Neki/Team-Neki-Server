@@ -44,7 +44,7 @@ object PublicationAdminDto {
             val scheduleEnabled: Boolean,
             val scheduleIntervalMinutes: Int,
             val activeVersion: VersionInfo?,
-            // 스케줄러가 마지막으로 확인한 시각(분 단위). 확인한 적 없으면 null
+            // 스케줄 실행이 마지막으로 확인한 시각(분 단위). 확인한 적 없으면 null
             val lastScheduledAt: LocalDateTime?,
         )
 
@@ -66,6 +66,9 @@ object PublicationAdminDto {
         // 버전 번호 내림차순
         data class GetVersions(val totalCount: Long, val totalPages: Int, val versions: List<VersionInfo>)
 
+        // 접수된 발행 실행(Prefect flow run) id. 결과는 발행 이력에 남는다
+        data class PublishRequested(val runId: String)
+
         data class HistoryInfo(
             val id: Long,
             val action: PublicationAction,
@@ -73,7 +76,7 @@ object PublicationAdminDto {
             val result: PublicationOutcome,
             // 실패 사유
             val message: String?,
-            // 수동 발행한 관리자 이메일. 스케줄러거나 알 수 없으면 null
+            // 발행을 요청한 관리자 이메일. 스케줄 실행이거나 Prefect 에서 직접 실행했거나 알 수 없으면 null
             val actor: String?,
             val s3Key: String,
             val createdAt: LocalDateTime,

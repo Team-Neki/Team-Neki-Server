@@ -17,3 +17,10 @@ spring:
     jdbc:
       # Flyway 비활성이므로 메타 테이블은 Spring Batch 의 H2 스크립트로 만든다
       initialize-schema: always
+
+# S3Properties 바인딩용. 테스트 프로파일은 S3 대신 FakePublicationStorageAdapter 를 쓴다
+aws:
+  s3:
+    access-key: test
+    secret-key: test
+    bucket: test

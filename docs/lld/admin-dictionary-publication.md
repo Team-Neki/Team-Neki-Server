@@ -8,14 +8,17 @@
 
 사전은 카테고리 -> 키워드 -> 변형어(동의어·오타·축약어) 구조입니다. 발행은 기능 공통 구조로, 테이블의 `feature` 컬럼(코드 enum `PublicationFeature`, 지금은 `DICTIONARY`뿐)으로 기능을 나눕니다. 기능별 본문은 `AdminPublicationFacade.snapshot` 한 곳에서 만들고, 버전 번호·S3 업로드·활성 버전·이력은 `PublicationService`가 기능과 무관하게 처리합니다.
 
+admin-api 는 원장(사전)과 버전·설정을 편집하고 발행 실행을 요청만 합니다. S3 업로드와 스케줄 실행은 Prefect(Team-Neki-Workflow 의 `dictionary-publish`)가 k8s Job 으로 띄우는 apps/batch 의 `dictionaryPublishJob`이 합니다(BACKEND-336). 업로드가 S3 응답을 기다리는 동안 admin-api 의 요청 쓰레드와 DB 커넥션을 잡지 않고, 실패 알림과 재실행을 다른 배치와 같은 Prefect 경로로 다룰 수 있습니다. 반면 발행 버튼의 결과가 응답이 아니라 이력으로 늦게 보이는 트레이드 오프가 있습니다.
+
 ```text
-사전  : DictionaryAdminController -> DictionaryAdminConverter -> AdminDictionaryFacade -> DictionaryService -> DictionaryRepositoryAdapter
-발행  : PublicationAdminController -> PublicationAdminConverter -> AdminPublicationFacade -> PublicationService -> PublicationRepositoryAdapter
-                                                                                                             -> PublicationStorage (S3)
-스케줄 : PublicationReconcileScheduler -> AdminPublicationFacade.reconcile -> PublicationService.reconcile
+사전      : DictionaryAdminController -> DictionaryAdminConverter -> AdminDictionaryFacade -> DictionaryService -> DictionaryRepositoryAdapter
+발행 요청 : PublicationAdminController -> PublicationAdminConverter -> AdminPublicationFacade -> PublicationRunner (Prefect flow run)
+발행 실행 : Prefect dictionary-publish -> k8s Job (apps/batch) -> PublishDictionaryTasklet -> PublicationService -> PublicationRepositoryAdapter
+                                                                                                                  -> PublicationStorage (S3)
 ```
 
-- `DictionaryService`, `PublicationService` : apps:admin 만 쓰므로 `@Component` 없이 `DomainServiceConfig`에서 등록
+- `DictionaryService`, `PublicationService` : `@Component` 없이 쓰는 앱이 등록함. admin 은 `DomainServiceConfig`, batch 는 `DictionaryPublishJob`
+- `PublicationRunner` : admin 의 `PrefectPublicationRunner`(`!test`)가 클러스터 안 Prefect API(`admin.publication.prefect-api-url`)에 flow run 을 만듦. 테스트는 `FakePublicationRunner`
 - 어댑터 : `DictionaryRepositoryAdapter`·`DictionaryQueryRepository`·`PublicationRepositoryAdapter`는 `AdminApplication`의 `@Import`, JPA 리포지터리는 `@EnableJpaRepositories`로 가져옴
 - `PublicationStorage` : `S3PublicationStorageAdapter`(`!test`)가 `aws.s3.bucket`에 쓰고, 테스트는 `FakePublicationStorageConfig`의 메모리 저장소를 씀. `S3Client`는 `:modules:aws`의 `S3MediaStorageConfig` 것을 함께 씀(별도 timeout 설정 없음)
 - 생성자 이메일(`createdBy`, `actor`) : `AdminAccountService.findActiveAdminAccount`로 id 마다 조회함. 관리자 수가 적어 일괄 조회를 두지 않음
@@ -76,7 +79,7 @@
 | `D-21` `CONFLICT_DICTIONARY_TERM` | 409 | 같은 카테고리의 다른 키워드·변형어와 글자가 겹침 |
 | `D-22` `CONFLICT_DICTIONARY_CATEGORY_NAME` | 409 | 이미 있는 카테고리 이름 |
 | `D-23` `DICTIONARY_CATEGORY_NOT_EMPTY` | 400 | 키워드가 있는 카테고리 삭제 |
-| `D-24` `PUBLICATION_UPLOAD_FAILED` | 503 | S3 업로드 실패 |
+| `D-24` `PUBLICATION_REQUEST_FAILED` | 503 | Prefect 에 발행 실행을 요청하지 못함 |
 | `D-25` `CONFLICT_DICTIONARY_KEYWORD_MODIFIED` | 409 | 다른 요청이 먼저 수정하거나 삭제한 키워드 |
 
 ## 버전 본문
@@ -109,57 +112,62 @@
 
 ## 발행과 롤백
 
-발행은 버전 본문을 `{s3Prefix}/versions/{version}/dictionary.json`에 올립니다(`Content-Type: application/json; charset=utf-8`, 사용자 메타데이터 `sha256=<checksum>`). **활성 버전과 버전의 `s3_key`는 업로드에 성공한 뒤에만 바꿉니다.**
+어드민의 발행 버튼은 Prefect 에 flow run 을 만들고 202 와 실행 id(`runId`)를 바로 돌려줍니다. 없는 버전이면 요청하지 않고 400 `NOT_FOUND`이고, Prefect 에 닿지 않거나 deployment 가 없으면 503 `D-24`입니다. Prefect 호출 동안 DB 커넥션을 잡지 않도록 버전 확인만 짧은 readOnly 트랜잭션으로 하고 호출은 트랜잭션 밖에서 합니다.
+
+실행(batch 잡)은 버전 본문을 `{s3Prefix}/versions/{version}/dictionary.json`에 올립니다(`Content-Type: application/json; charset=utf-8`, 사용자 메타데이터 `sha256=<checksum>`). **활성 버전과 버전의 `s3_key`는 업로드에 성공한 뒤에만 바꿉니다.**
 
 ```mermaid
 sequenceDiagram
     participant W as 어드민 웹
-    participant F as AdminPublicationFacade
-    participant S as PublicationService
+    participant F as admin-api
+    participant P as Prefect
+    participant J as batch Job
     participant DB as PostgreSQL
     participant S3
 
     W->>F: POST /admin/publications/dictionary/versions/{version}/publish
-    F->>S: publish (transactionRunner.run)
-    S->>DB: TB_PUBLICATION SELECT ... FOR UPDATE
-    S->>DB: 대상 버전, 활성 버전 번호 조회
-    S->>S3: PutObject {s3Prefix}/versions/{version}/dictionary.json
+    F->>DB: 버전 존재 확인 (readOnly)
+    F->>P: GET deployments/name/dictionary-publish/dictionary-publish
+    F->>P: POST deployments/{id}/create_flow_run {version, actor_id}
+    F-->>W: 202 {runId}
+    P->>J: k8s Job (dictionaryPublishJob version=n actorId=m)
+    J->>DB: TB_PUBLICATION SELECT ... FOR UPDATE, 대상·활성 버전 조회
+    J->>S3: PutObject {s3Prefix}/versions/{version}/dictionary.json
     alt 업로드 성공
-        S->>DB: version.s3_key, active_version_id 갱신
-        S->>DB: HISTORY (PUBLISH 또는 ROLLBACK, SUCCESS)
+        J->>DB: version.s3_key, active_version_id 갱신, HISTORY (PUBLISH 또는 ROLLBACK, SUCCESS)
     else 업로드 실패
-        S->>DB: HISTORY (PUBLISH 또는 ROLLBACK, FAILURE, message)
+        J->>DB: HISTORY (PUBLISH 또는 ROLLBACK, FAILURE, message)
+        J-->>P: 종료 코드 0 아님 (flow run 실패)
     end
-    S-->>F: 이력 (트랜잭션 커밋)
-    alt FAILURE
-        F-->>W: 503 D-24
-    else SUCCESS
-        F->>DB: 발행 설정 다시 조회 (readOnly)
-        F-->>W: 200 발행 설정
-    end
+    W->>F: GET history, GET 발행 설정 (결과 확인)
 ```
 
 - 이력 종류 : 활성 버전이 있고 대상 버전 번호가 그보다 낮으면 `ROLLBACK`, 그 밖은 `PUBLISH`. 롤백은 낮은 버전을 다시 발행하는 것과 같음
 - 재발행 : 활성 버전을 다시 발행해도 다시 올리고 `PUBLISH`를 남김. prefix 를 바꾼 뒤 새 위치에 올릴 때 씀
-- prefix 변경 : 설정만 바꾸고 바로 올리지 않음. 다음 수동 발행이나 스케줄 실행이 새 prefix 에 씀. 이전 prefix 의 객체는 지우지 않음
-- 락 : 같은 기능의 버전 만들기·발행·스케줄 실행·설정 변경은 `TB_PUBLICATION` 행 락으로 줄 세움. 설정 변경도 락을 잡아야 진행 중인 발행이 바꾼 활성 버전을 덮어쓰지 않음. S3 호출 동안 락과 DB 커넥션을 잡지만 S3 클라이언트의 `apiCallTimeout`(10초)이 상한이고 관리자 수동 조작과 분 단위 스케줄뿐이라 감수함
+- prefix 변경 : 설정만 바꾸고 바로 올리지 않음. 다음 발행이나 스케줄 실행이 새 prefix 에 씀. 이전 prefix 의 객체는 지우지 않음
+- 요청한 관리자 : `actor_id`가 잡 파라미터 `actorId`로 넘어가 이력의 `actor`가 됨. Prefect UI 에서 직접 실행하면 null
+- 락 : 같은 기능의 버전 만들기·발행·스케줄 실행·설정 변경은 `TB_PUBLICATION` 행 락으로 줄 세움. 설정 변경도 락을 잡아야 진행 중인 발행이 바꾼 활성 버전을 덮어쓰지 않음. 락을 쥔 채 S3 를 부르는 곳은 batch 잡뿐이고 S3 클라이언트의 `apiCallTimeout`은 호출마다 10초임. 스케줄 실행은 HEAD 와 PUT 을 연달아 부를 수 있어 최악은 약 20초에 커밋 시간을 더한 만큼이고, 그동안 어드민의 버전 만들기·설정 변경이 기다림
+- 동시 실행 : Prefect deployment 의 `concurrency_limit`이 1 이라 발행 요청이 겹치면 Prefect 에서 줄 서고, 행 락이 그 뒤의 안전망임
 
-## 스케줄러
+## 스케줄 실행
 
-`PublicationReconcileScheduler`는 매분(cron `0 * * * * *`) 기능마다 아래를 합니다. 기능마다 트랜잭션이 나뉘고, 한 기능이 실패해도 로그만 남기고 다음 기능으로 넘어갑니다.
+Prefect `dictionary-publish` deployment 가 매시 정각(KST)에 버전 인자 없이 `dictionaryPublishJob`을 띄웁니다. 잡은 아래를 합니다.
 
-1. `TB_PUBLICATION` 행을 `FOR UPDATE`로 잡고 `schedule_enabled`, 활성 버전 존재, `last_scheduled_at`이 null 이거나 주기 이상 지났는지 확인합니다. 아니면 아무것도 하지 않습니다.
-2. `last_scheduled_at`을 실행 시각(분 단위로 자름)으로 갱신합니다. 초 단위 흔들림으로 주기가 1분씩 밀리지 않게 하기 위해서입니다.
+1. `TB_PUBLICATION` 행을 `FOR UPDATE`로 잡고 `schedule_enabled`, 활성 버전 존재, `last_scheduled_at`이 null 이거나 주기 이상 지났는지 확인합니다. 아니면 아무것도 하지 않고 성공으로 끝냅니다.
+2. `last_scheduled_at`을 실행 시각(분 단위로 자름)으로 갱신합니다. Job 파드 기동으로 몇십 초 밀려도 주기가 어긋나지 않게 하기 위해서입니다.
 3. 지금 prefix 아래 활성 버전 키를 HEAD 해서 `sha256` 메타데이터가 버전 checksum 과 같으면 이력 없이 끝냅니다.
 4. 객체가 없거나(404) 메타데이터가 다르면 다시 올리고 `SCHEDULED` 이력(`SUCCESS` 또는 `FAILURE`)을 남깁니다.
-5. HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 ERROR 로그만 남깁니다. 이력을 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 수동 발행·롤백 이력이 묻히기 때문입니다.
+5. HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 이력 없이 잡을 실패시킵니다. 이력을 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 발행·롤백 이력이 묻히기 때문입니다. 알림은 flow run 실패로 받습니다.
 
-분산 락은 없습니다. admin-api 는 replica 1 개이고, 롤링 업데이트로 두 pod 가 잠깐 겹쳐도 행 락과 주기 재확인으로 보통 한쪽만 올립니다. 두 번 올리더라도 같은 키에 같은 본문이라 결과가 같습니다. replica 를 늘리면 ShedLock 같은 락을 두어야 합니다. 테스트 프로파일은 `admin.publication.reconcile-cron: "-"`로 스케줄을 끄고 메서드를 직접 부릅니다.
+주기(`schedule_interval_minutes`)는 1~1440 을 받지만 실행이 매시 정각뿐이라 60분 단위로 맞춰집니다. 60분 미만은 60분처럼 동작합니다.
+
+잡은 `RunIdIncrementer` 대신 `run.id`만 올리는 incrementer 를 씁니다. `RunIdIncrementer`는 직전 실행의 파라미터를 물려받아, `version=3` 발행 다음의 스케줄 실행(인자 없음)이 `version=3`을 받아 매시간 다시 발행하게 됩니다.
 
 ## 실패 시 동작
 
-- 수동 발행 업로드 실패 : `FAILURE` 이력(예외 메시지 500자까지)을 커밋한 뒤 503 `D-24`. 활성 버전과 `s3_key`는 그대로
-- 스케줄 업로드 실패 : `SCHEDULED`·`FAILURE` 이력을 남기고 다음 주기에 다시 시도함. 스케줄러는 멈추지 않음
+- 발행 요청 실패 : Prefect 에 닿지 않거나 deployment 가 없으면 503 `D-24`. 이력은 남지 않음
+- 발행 업로드 실패 : 잡이 `FAILURE` 이력(예외 메시지 500자까지)을 새 트랜잭션으로 커밋한 뒤 실패로 끝남. 활성 버전과 `s3_key`는 그대로이고 flow run 이 실패로 표시됨
+- 스케줄 업로드 실패 : `SCHEDULED`·`FAILURE` 이력을 남기고 잡이 실패함. 다음 정각에 다시 시도함
 - 사전 쓰기 충돌 : 트랜잭션 전체를 롤백하고 409. 키워드 행만 남는 일은 없음
 - DB 오류 : 공통 `DataAccessException` 처리로 503 `D-99`
 
@@ -170,6 +178,7 @@ sequenceDiagram
 - V55 는 앱 코드와 분리한 마이그레이션 PR 로 먼저 머지하고 Deploy Migration(staging -> prod)을 돌린 뒤 앱 PR 을 머지함
 - S3 쓰기는 기존 `aws.s3` 자격 증명과 버킷을 그대로 씀. IAM 정책이 prefix 단위로 제한되어 있으면 `search/dictionary/*`의 `PutObject`·`GetObject`(HEAD) 권한을 추가해야 함
 - 스케줄은 기본으로 꺼져 있음(`schedule_enabled = false`). 첫 버전을 발행한 뒤 필요하면 켬
+- 발행 실행(BACKEND-336) 순서 : 이 레포 머지 -> `deploy-batch.yml`로 batch 이미지 갱신 -> Workflow 의 `dictionary-publish` deployment 등록 -> admin-api 배포. deployment 가 없을 때 발행 버튼을 누르면 503 `D-24`이고 다른 기능에는 영향 없음
 
 ## 다음 단계
 

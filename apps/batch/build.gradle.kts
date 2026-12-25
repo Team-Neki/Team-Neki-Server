@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":modules:postgres"))
     implementation(project(":modules:jasypt"))
+    // dictionaryPublishJob 이 S3 클라이언트 설정(S3MediaStorageConfig)을 가져온다
+    implementation(project(":modules:aws"))
 
     implementation("org.springframework.boot:spring-boot-starter-batch")
     // 검색 카드의 location(Point) 을 만든다. :domain 이 implementation 으로 갖고 있어 전이되지 않는다 (apps/api 와 같은 선언)

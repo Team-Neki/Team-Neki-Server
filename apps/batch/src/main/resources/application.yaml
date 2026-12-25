@@ -10,6 +10,8 @@ spring:
     import:
       - classpath:application-postgres.yaml
       - classpath:application-jasypt.yaml
+      # dictionaryPublishJob 이 발행 본문을 올리는 버킷과 자격증명 (api·admin 과 같은 값)
+      - classpath:application-s3.yaml
   batch:
     job:
       # 기동 시 --spring.batch.job.name 으로 지정한 Job 하나를 실행하고 종료한다.
