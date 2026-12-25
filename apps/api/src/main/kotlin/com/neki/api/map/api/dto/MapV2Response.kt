@@ -15,7 +15,10 @@ object MapV2Response {
 
     @Schema(name = "GetPolygonPhotoBoothsV2Response")
     data class GetPolygonPhotoBooths(
-        @field:Schema(description = "포토부스 목록")
+        @field:Schema(
+            description = "포토부스 목록. userLocation 을 주면 가까운 순, 같으면 브랜드명 → 지점명 순. " +
+                "주지 않으면 브랜드명 → 지점명 순. 이 순서를 그대로 목록에 씁니다",
+        )
         val items: List<Item>,
     ) {
         @Schema(name = "PhotoBoothV2Info")
@@ -37,6 +40,9 @@ object MapV2Response {
 
             @field:Schema(description = "위도", example = "37.497946")
             val latitude: Double,
+
+            @field:Schema(description = "userLocation 으로부터의 거리 (미터). userLocation 을 주지 않으면 null", example = "200")
+            val distance: Int?,
 
             @field:Schema(description = "즐겨찾기 여부", example = "true")
             val favorite: Boolean,

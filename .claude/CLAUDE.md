@@ -91,6 +91,7 @@ command):
 | Run `spotlessApply` before commit            | Code style consistency                                                                           |
 | Delete dependent entities first              | Prevents orphan records and FK violations                                                        |
 | Add Flyway migration when changing DB schema | 컬럼 추가를 포함해 `@Column` length, type, constraint 변경 시 `modules/postgres/src/main/resources/db/migration/` 에 다음 버전의 SQL 파일 추가 필수 |
+| 마이그레이션 PR은 앱 코드와 분리하고 머지 직후 Deploy Migration 실행 | staging·prod의 migrate는 `apps/migration` Job만 한다(`deploy-migration-{staging,prod}.yml`, 수동). api·admin·batch는 validate만 해서 미적용 마이그레이션이 있으면 새 파드가 뜨지 않는다. 순서: 마이그레이션 PR 머지 → Deploy Migration (staging → prod) → 그 스키마를 쓰는 앱 PR 머지·배포. 실행을 미루면 그사이 main에 머지된 다른 api 변경도 배포되지 않는다 |
 | DB 컬럼명은 snake_case                        | `@Column(name = "support_android_qr")` 처럼 name을 명시. 카멜케이스 컬럼명 금지 (PR #313 리뷰)          |
 | Soft delete는 `deleted_at` + `@SQLRestriction` | boolean 플래그 대신 `deleted_at TIMESTAMP NULL` 컬럼과 `@SQLRestriction("deleted_at IS NULL")` 사용. PhotoImage 참조 (PR #313 리뷰) |
 | Soft delete 엔티티의 unique는 partial index    | 테이블 전체 unique는 삭제된 행이 값을 영구 점유. `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`로 걸고 `@Column(unique = true)`는 제거 (PR #313 리뷰) |
@@ -106,6 +107,7 @@ command):
 3. **기존 제약과의 충돌**: 기존 unique/FK/index가 새 동작(soft delete, `@SQLRestriction` 등)과 충돌하지 않는가. 기존 테이블 스키마는 `db/migration/`의 이전 마이그레이션에서 직접 확인
 4. **애플리케이션 검사와 DB 제약의 기준 일치**: `existsBy...` 사전 검사가 보는 범위와 DB 제약이 보는 범위가 같은가 (`@SQLRestriction`은 derived query에도 적용됨)
 5. **테스트 환경과의 정합성**: api 테스트는 Testcontainers(postgis) + Flyway 로 실제 스키마를 쓰지만, batch 테스트는 아직 H2 + `ddl-auto: create-drop` + Flyway 비활성이다. 실제 스키마(Flyway)와 다른 DDL을 만드는 엔티티 어노테이션(`unique = true` 등)이 없는가
+6. **마이그레이션 PR 분리**: `db/migration` SQL 은 앱 코드와 별도 PR 로 올린다(`docs/` 와 테스트 seed `apps/*/src/test/resources/db/*test-migration/` 만 함께 넣을 수 있음). 마이그레이션 PR 머지 후 Deploy Migration 을 staging -> prod 순으로 돌린 뒤 앱 PR 을 머지한다. 앱 PR 은 마이그레이션 브랜치를 base 로 둔다. 마이그레이션 PR 이 squash 머지되면 앱 PR 을 main 으로 retarget 한 뒤 main 을 병합(또는 `git rebase --onto main <마이그레이션 브랜치>`, 브랜치를 지웠으면 마이그레이션 마지막 커밋 SHA)해 SQL 이 diff 에서 빠지게 한다. 이미 머지된 마이그레이션은 수정·삭제하지 않고 새 버전으로 고친다. CI `Migration PR Check` 가 검사한다
 
 ---
 
