@@ -1,8 +1,8 @@
 package com.neki.batch.search.tasklet
 
 import com.neki.batch.search.job.SearchIndexJobConfig
-import com.neki.domain.map.models.Brand
-import com.neki.domain.map.repository.BrandRepository
+import com.neki.domain.brand.models.Brand
+import com.neki.domain.brand.repository.BrandRepository
 import com.neki.domain.search.models.PhotoBoothEnriched
 import com.neki.domain.search.models.PhotoBoothSearchWrite
 import com.neki.domain.search.models.SubwayStation

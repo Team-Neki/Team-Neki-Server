@@ -149,7 +149,7 @@ flowchart TB
 - 정규화 규칙은 `SearchNormalizer` 하나이며 사전 키와 검색어가 같은 함수를 거친다
 - 지역·역·지점은 범위이고 서로 합집합, 브랜드는 조건이고 요청 브랜드 필터와 교집합이다. 범위가 없으면 결과는 빈 목록이다
 - 결과 순서는 서버가 확정한다. 클라이언트는 재정렬하지 않는다
-- search 도메인은 map 을 `MapClient` 로만 부르고, 그 호출은 유스케이스가 한다
+- search 도메인은 map 을 `MapClient`, brand 를 `BrandClient` 로만 부르고, 그 호출은 유스케이스가 한다. 노출 브랜드는 brand 가, 사용자별 순서는 map 이 준다
 - 정상적인 결과 없음과 지원하지 않는 검색어는 같은 응답(200, 빈 목록)이다
 
 ### 3.4 API Boundary
@@ -262,7 +262,7 @@ flowchart TB
 
 ## 6. Impacted Systems
 
-- apps/api search : 부스 목록·필터 컨트롤러와 유스케이스, `SearchMapClient`(map 호출 어댑터), `SearchDictionaryRefresher`, `@EnableScheduling`
+- apps/api search : 부스 목록·필터 컨트롤러와 유스케이스, `SearchMapClient`(map 호출 어댑터), `SearchBrandClient`(brand 호출 어댑터), `SearchDictionaryRefresher`, `@EnableScheduling`
 - domain/search : `service/qu`(QU, NER), `models/qu`(QueryIntent, 사전), `SearchCondition`, `SearchedBooths`, `PhotoBoothSearchService`, 색인 조회 쿼리, 사전 캐시
 - domain/map : 지점 마스터의 원천 키·숨김 매핑, 원천 키 조회, 이를 쓰는 조회 유스케이스
 - 변경하지 않음 : 검색 색인 잡과 스키마, 지도·즐겨찾기 API 의 동작

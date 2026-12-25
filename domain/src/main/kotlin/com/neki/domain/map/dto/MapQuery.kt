@@ -17,9 +17,6 @@ object MapQuery {
     /** 받은 브랜드 ID 를 사용자가 정한 순서로 놓는다 */
     data class OrderBrandIds(val userId: Long, val brandIds: List<Long>)
 
-    /** brandIds 가 null 이면 모든 노출 브랜드, 목록을 주면 그중 노출 브랜드만 */
-    data class GetVisibleBrandIds(val brandIds: List<Long>?)
-
     /** userLocation(경도 x, 위도 y)은 선택값. 있으면 가까운 순으로 정렬하고 거리를 잰다 */
     data class GetPolygonLocation(
         val userId: Long,
@@ -41,10 +38,10 @@ object MapQuery {
     data class GetPhotoBoothsByKeys(val userId: Long, val keys: List<PhotoBoothKey>)
 
     /**
-     * 어드민 전체 부스 목록. null 인 조건은 거르지 않는다. keyword 는 지점명 부분일치(대소문자 무시)다
+     * 어드민 전체 부스 목록. null 인 조건은 거르지 않는다. platform 은 브랜드 코드, keyword 는 지점명 부분일치(대소문자 무시)다
      */
     data class GetPhotoBooths(
-        val brandId: Long?,
+        val platform: String?,
         val keyword: String?,
         val sourceType: PhotoBoothSourceType?,
         val pagination: Pagination,

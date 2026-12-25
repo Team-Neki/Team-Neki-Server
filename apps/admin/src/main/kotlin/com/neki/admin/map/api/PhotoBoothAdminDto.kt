@@ -1,6 +1,7 @@
 package com.neki.admin.map.api
 
 import com.neki.core.domain.vo.CountedPage
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothSourceType
 import jakarta.validation.constraints.Max
@@ -54,25 +55,28 @@ object PhotoBoothAdminDto {
             )
 
             companion object {
-                fun of(page: CountedPage<PhotoBoothListItem>): GetPhotoBooths = GetPhotoBooths(
-                    totalCount = page.totalCount,
-                    totalPages = page.totalPages,
-                    photoBooths = page.items.map {
-                        Item(
-                            platform = it.key.platform,
-                            idx = it.key.idx,
-                            brandId = it.brandId,
-                            brandName = it.brandName,
-                            name = it.name,
-                            address = it.address,
-                            longitude = it.longitude,
-                            latitude = it.latitude,
-                            sourceType = it.sourceType,
-                            exposedOnMap = it.exposedOnMap,
-                            manualPhotoBoothId = it.manualPhotoBoothId,
-                        )
-                    },
-                )
+                /** brandByCode 는 삭제되지 않은 모든 브랜드. 부스의 platform 이 브랜드 코드다 */
+                fun of(page: CountedPage<PhotoBoothListItem>, brandByCode: Map<String, Brand>): GetPhotoBooths =
+                    GetPhotoBooths(
+                        totalCount = page.totalCount,
+                        totalPages = page.totalPages,
+                        photoBooths = page.items.map {
+                            val brand: Brand? = brandByCode[it.key.platform]
+                            Item(
+                                platform = it.key.platform,
+                                idx = it.key.idx,
+                                brandId = brand?.id,
+                                brandName = brand?.name,
+                                name = it.name,
+                                address = it.address,
+                                longitude = it.longitude,
+                                latitude = it.latitude,
+                                sourceType = it.sourceType,
+                                exposedOnMap = brand?.exposeToMap == true,
+                                manualPhotoBoothId = it.manualPhotoBoothId,
+                            )
+                        },
+                    )
             }
         }
     }

@@ -5,6 +5,8 @@ import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.domain.map.dto.MapCommand
 import com.neki.domain.map.models.FavoritePhotoBooth
+import com.neki.domain.map.models.MapBrand
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.repository.FavoritePhotoBoothRepository
 import com.neki.domain.map.repository.PhotoBoothRepository
@@ -32,6 +34,7 @@ class UpdatePhotoBoothFavoriteUseCaseTest {
     lateinit var useCase: UpdatePhotoBoothFavoriteUseCase
 
     private val key = PhotoBoothKey(platform = "BROOM_STUDIO", idx = "1768232303")
+    private val brands = MapBrands(listOf(MapBrand(id = 1L, name = "브룸스튜디오", code = "BROOM_STUDIO")))
 
     @BeforeEach
     fun setUp() {
@@ -39,6 +42,7 @@ class UpdatePhotoBoothFavoriteUseCaseTest {
         photoBoothRepository = mockk()
         useCase = UpdatePhotoBoothFavoriteUseCase(
             MapService(favoritePhotoBoothRepository, photoBoothRepository),
+            mockk { every { findVisibleBrands() } returns brands },
         )
     }
 
@@ -88,6 +92,21 @@ class UpdatePhotoBoothFavoriteUseCaseTest {
         // When & Then
         val ex = shouldThrow<BusinessException> {
             useCase.execute(command)
+        }
+        ex.resultCode shouldBe ResultCode.NOT_FOUND
+        verify(exactly = 0) { favoritePhotoBoothRepository.add(any()) }
+    }
+
+    @Test
+    @DisplayName("노출 브랜드가 아닌 부스면 NOT_FOUND 예외 발생")
+    fun `노출 브랜드가 아닌 부스면 NOT_FOUND 예외 발생`() {
+        // Given: brands 에 없는 platform 이다
+        val hiddenKey = PhotoBoothKey(platform = "HIDDEN", idx = "1")
+        every { photoBoothRepository.existsByKey(hiddenKey) } returns true
+
+        // When & Then
+        val ex = shouldThrow<BusinessException> {
+            useCase.execute(MapCommand.UpdatePhotoBoothFavorite(userId = 1L, key = hiddenKey, favorite = true))
         }
         ex.resultCode shouldBe ResultCode.NOT_FOUND
         verify(exactly = 0) { favoritePhotoBoothRepository.add(any()) }

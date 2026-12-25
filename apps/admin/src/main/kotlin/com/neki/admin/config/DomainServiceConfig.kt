@@ -1,10 +1,10 @@
 package com.neki.admin.config
 
+import com.neki.domain.brand.repository.BrandRepository
+import com.neki.domain.brand.service.BrandService
 import com.neki.domain.dictionary.repository.DictionaryRepository
 import com.neki.domain.dictionary.service.DictionaryService
-import com.neki.domain.map.repository.BrandRepository
 import com.neki.domain.map.repository.ManualPhotoBoothRepository
-import com.neki.domain.map.service.BrandService
 import com.neki.domain.map.service.ManualPhotoBoothService
 import com.neki.domain.pose.repository.PoseRepository
 import com.neki.domain.pose.service.PoseService

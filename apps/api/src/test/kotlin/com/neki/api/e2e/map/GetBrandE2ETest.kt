@@ -2,7 +2,9 @@ package com.neki.api.e2e.map
 
 import com.neki.core.api.dto.BaseResponse
 import com.neki.core.code.ResultCode
+import com.neki.domain.map.client.BrandClient
 import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.user.models.User
 import io.restassured.RestAssured
 import io.restassured.http.ContentType
@@ -28,6 +30,9 @@ class GetBrandE2ETest : MapE2ETestBase() {
 
     @Autowired
     private lateinit var photoBooths: PhotoBoothQueryRepository
+
+    @Autowired
+    private lateinit var brandClient: BrandClient
 
     @LocalServerPort
     private var port: Int = 0
@@ -102,7 +107,9 @@ class GetBrandE2ETest : MapE2ETestBase() {
             .then().statusCode(200).extract()
 
         assertThat(response.jsonPath().getList<Any>("data")).hasSize(1)
-        assertThat(photoBooths.existsByKey(key)).isFalse()
-        assertThat(photoBooths.findByKeys(listOf(key))).isEmpty()
+
+        val visibleBrands: MapBrands = brandClient.findVisibleBrands()
+        assertThat(visibleBrands.covers(key)).isFalse()
+        assertThat(photoBooths.findByKeys(listOf(key), visibleBrands)).isEmpty()
     }
 }

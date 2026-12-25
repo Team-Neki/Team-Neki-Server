@@ -6,6 +6,7 @@ import com.neki.domain.map.dto.MapCommand
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.FavoritePhotoBooth
 import com.neki.domain.map.models.FavoritedPhotoBooth
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.repository.FavoritePhotoBoothRepository
@@ -28,13 +29,13 @@ class MapService(
     private val photoBoothRepository: PhotoBoothRepository,
 ) {
 
-    /** 즐겨찾기한 포토부스. 최근 즐겨찾기한 순이고, 지금 세대(enriched)에 없는 부스는 빠진다 */
-    fun getFavoritePhotoBooths(query: MapQuery.GetFavoriteMaps): List<PhotoBoothView> {
+    /** 즐겨찾기한 포토부스. 최근 즐겨찾기한 순이고, 지금 세대(enriched)에 없거나 노출 브랜드(brands)가 아닌 부스는 빠진다 */
+    fun getFavoritePhotoBooths(query: MapQuery.GetFavoriteMaps, brands: MapBrands): List<PhotoBoothView> {
         val favorites: List<FavoritedPhotoBooth> = findFavoritedPhotoBooths(query.userId)
         if (favorites.isEmpty()) return emptyList()
 
         val boothByKey: Map<PhotoBoothKey, PhotoBoothView> =
-            photoBoothRepository.findByKeys(favorites.map { it.key }).associateBy { it.key }
+            photoBoothRepository.findByKeys(favorites.map { it.key }, brands).associateBy { it.key }
 
         return favorites.mapNotNull { boothByKey[it.key] }
     }
@@ -44,11 +45,13 @@ class MapService(
         findFavoritedPhotoBooths(userId).map { it.key }.toSet()
 
     /**
-     * 지금 세대에 없는 부스는 즐겨찾기할 수 없다. 해제는 부스가 세대에서 빠졌어도(폐점 등) 남은 즐겨찾기를 지울 수 있게 확인하지 않는다
+     * 지금 세대에 없거나 노출 브랜드(brands)가 아닌 부스는 즐겨찾기할 수 없다. 해제는 부스가 세대에서 빠졌어도(폐점 등) 남은 즐겨찾기를 지울 수 있게 확인하지 않는다
      */
-    fun updateFavoritePhotoBooth(command: MapCommand.UpdatePhotoBoothFavorite) {
+    fun updateFavoritePhotoBooth(command: MapCommand.UpdatePhotoBoothFavorite, brands: MapBrands) {
         if (command.favorite) {
-            if (!photoBoothRepository.existsByKey(command.key)) throw BusinessException(ResultCode.NOT_FOUND)
+            if (!brands.covers(command.key) || !photoBoothRepository.existsByKey(command.key)) {
+                throw BusinessException(ResultCode.NOT_FOUND)
+            }
 
             favoritePhotoBoothRepository.add(FavoritePhotoBooth(command.userId, command.key))
         } else {

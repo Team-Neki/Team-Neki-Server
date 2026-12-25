@@ -2,12 +2,12 @@ package com.neki.domain.map.infra.persist.jpa
 
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.ManualPhotoBooth
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothSourceType
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.models.PhotoBoothWithDistance
-import com.neki.domain.map.models.QBrand.brand
 import com.neki.domain.map.models.QEnrichedPhotoBooth.enrichedPhotoBooth
 import com.querydsl.core.BooleanBuilder
 import com.querydsl.core.Tuple
@@ -29,18 +29,16 @@ import kotlin.math.cos
  * author         : darren
  * date           : 2026. 10. 13.
  * description    : 포토부스(tb_photo_booth_enriched) QueryDSL Repository.
- *   브랜드는 platform 과 같은 code 의 살아있는 브랜드로 붙이고(V38), 브랜드가 없거나 좌표가 없는 부스는 지도에 내리지 않는다
+ *   브랜드는 brand 도메인 소유라 JOIN 하지 않는다. 호출하는 쪽이 넘긴 노출 브랜드의 code 로 platform 을 거르고(V38) 이름을 붙인다.
+ *   노출 브랜드가 아니거나 좌표가 없는 부스는 지도에 내리지 않는다
  */
 @Repository
 class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, private val entityManager: EntityManager) {
 
-    /** 지도에 나올 수 있는 부스인지. 목록 조회와 같이 좌표와 살아있는 브랜드가 있어야 한다 */
+    /** 지금 세대에 있고 좌표가 있는 부스인지. 노출 브랜드인지는 호출하는 쪽이 확인한다 */
     fun existsByKey(key: PhotoBoothKey): Boolean = queryFactory
         .selectOne()
         .from(enrichedPhotoBooth)
-        .join(
-            brand,
-        ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
         .where(enrichedPhotoBooth.key.eq(key), enrichedPhotoBooth.location.isNotNull)
         .fetchFirst() != null
 
@@ -50,40 +48,42 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
         return queryFactory
             .select(enrichedPhotoBooth.key)
             .from(enrichedPhotoBooth)
-            .join(brand).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.exposeToMap.isTrue)
             .where(anyKey(keys))
             .fetch()
             .toSet()
     }
 
-    fun findByKeys(keys: Collection<PhotoBoothKey>): List<PhotoBoothView> {
-        if (keys.isEmpty()) return emptyList()
+    fun findByKeys(keys: Collection<PhotoBoothKey>, brands: MapBrands): List<PhotoBoothView> {
+        val visibleKeys: List<PhotoBoothKey> = keys.filter { brands.covers(it) }
+        if (visibleKeys.isEmpty()) return emptyList()
 
-        return selectPhotoBoothViews()
-            .where(anyKey(keys))
+        return selectPhotoBooths()
+            .where(anyKey(visibleKeys))
             .fetch()
-            .map(::toPhotoBoothView)
+            .map { toPhotoBoothView(it, brands) }
     }
 
     /**
      * 다각형 내부의 포토부스 조회
      * @param coordinates 다각형을 구성하는 좌표 리스트 (경도, 위도)
-     * @param brandIds 브랜드 ID 리스트 (nullable)
+     * @param brands 이 브랜드의 부스만 조회한다
      */
-    fun findByPolygon(coordinates: List<Coordinate>, brandIds: List<Long>?): List<PhotoBoothView> {
+    fun findByPolygon(coordinates: List<Coordinate>, brands: MapBrands): List<PhotoBoothView> {
+        if (brands.isEmpty()) return emptyList()
+
         // LINESTRING 생성을 위한 좌표 문자열 생성
         val lineString: String = coordinates.joinToString(", ") { "${it.x} ${it.y}" }
 
-        return selectPhotoBoothViews()
+        return selectPhotoBooths()
             .where(
                 Expressions.booleanTemplate(
                     "ST_Contains(ST_MakePolygon(ST_GeomFromText('LINESTRING($lineString)', 4326)), {0}) = true",
                     enrichedPhotoBooth.location,
                 ),
-                brandIds?.takeIf { it.isNotEmpty() }?.let { brand.id.`in`(it) },
+                enrichedPhotoBooth.key.platform.`in`(brands.codes),
             )
             .fetch()
-            .map(::toPhotoBoothView)
+            .map { toPhotoBoothView(it, brands) }
     }
 
     /**
@@ -95,13 +95,14 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
     fun findByDistanceFromPoint(
         coordinate: Coordinate,
         radiusInMeters: Int,
-        brandIds: List<Long>?,
+        brands: MapBrands,
     ): List<PhotoBoothWithDistance> {
+        if (brands.isEmpty()) return emptyList()
+
         val sql = """
             SELECT
                 e.platform,
                 e.idx,
-                b.name,
                 e.name,
                 e.address,
                 ST_AsText(e.location) AS location_wkt,
@@ -110,15 +111,14 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
                     ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
                 ) AS integer) AS distance_meters
             FROM tb_photo_booth_enriched e
-            JOIN TB_BRAND b ON b.code = e.platform AND b.deleted_at IS NULL AND b.expose_to_map = true
             WHERE e.location IS NOT NULL
+              AND e.platform IN (:platforms)
               AND e.location && ST_Expand(ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326), :radiusInDegrees)
               AND ST_DWithin(
                 e.location::geography,
                 ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
                 :radiusInMeters
               )
-            ${if (!brandIds.isNullOrEmpty()) "AND b.id IN (:brandIds)" else ""}
             ORDER BY distance_meters
         """.trimIndent()
 
@@ -127,10 +127,7 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
             .setParameter("latitude", coordinate.y)
             .setParameter("radiusInMeters", radiusInMeters)
             .setParameter("radiusInDegrees", radiusInDegrees(coordinate.y, radiusInMeters))
-
-        if (!brandIds.isNullOrEmpty()) {
-            query.setParameter("brandIds", brandIds)
-        }
+            .setParameter("platforms", brands.codes)
 
         @Suppress("UNCHECKED_CAST")
         val results = query.resultList as List<Array<Any?>>
@@ -138,35 +135,33 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
         val wktReader = WKTReader()
 
         return results.map { row ->
+            val key = PhotoBoothKey(platform = row[0] as String, idx = row[1] as String)
             PhotoBoothWithDistance(
-                key = PhotoBoothKey(platform = row[0] as String, idx = row[1] as String),
-                brandName = row[2] as String,
-                branchName = row[3] as String,
-                address = row[4] as String?,
-                location = wktReader.read(row[5] as String) as Point,
-                distance = (row[6] as Number).toInt(),
+                key = key,
+                brandName = brands.nameOf(key),
+                branchName = row[2] as String,
+                address = row[3] as String?,
+                location = wktReader.read(row[4] as String) as Point,
+                distance = (row[5] as Number).toInt(),
             )
         }
     }
 
     // ponytail: offset 페이지네이션이라 요청마다 조건에 맞는 행 전체를 정렬한다. 느려지면 (name, platform, idx) 키셋으로 바꾼다
     /**
-     * 어드민 전체 부스 목록. 지도와 달리 노출 여부·좌표로 거르지 않고 브랜드는 LEFT JOIN 으로 붙인다.
+     * 어드민 전체 부스 목록. 지도와 달리 브랜드·좌표로 거르지 않는다.
      * 지점명·platform·idx 순 고정이고 전체 건수를 따로 세므로 hasNext 판단용 초과 조회가 필요 없다
      */
     fun findAll(query: MapQuery.GetPhotoBooths): List<PhotoBoothListItem> = queryFactory
         .select(
             enrichedPhotoBooth.key.platform,
             enrichedPhotoBooth.key.idx,
-            brand.id,
-            brand.name,
             enrichedPhotoBooth.name,
             enrichedPhotoBooth.address,
             enrichedPhotoBooth.location,
             enrichedPhotoBooth.sourceType,
-            brand.exposeToMap,
         )
-        .fromAllWithBrand(query)
+        .fromAll(query)
         .orderBy(enrichedPhotoBooth.name.asc(), enrichedPhotoBooth.key.platform.asc(), enrichedPhotoBooth.key.idx.asc())
         .offset(query.pagination.offset.toLong())
         .limit(query.pagination.size.toLong())
@@ -178,38 +173,35 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
                     platform = row.get(enrichedPhotoBooth.key.platform)!!,
                     idx = row.get(enrichedPhotoBooth.key.idx)!!,
                 ),
-                brandId = row.get(brand.id),
-                brandName = row.get(brand.name),
                 name = row.get(enrichedPhotoBooth.name)!!,
                 address = row.get(enrichedPhotoBooth.address),
                 longitude = location?.x,
                 latitude = location?.y,
                 sourceType = row.get(enrichedPhotoBooth.sourceType)!!,
-                exposedOnMap = row.get(brand.exposeToMap) == true,
             )
         }
 
     fun count(query: MapQuery.GetPhotoBooths): Long = queryFactory
         .select(Wildcard.count)
-        .fromAllWithBrand(query)
+        .fromAll(query)
         .fetchOne() ?: 0L
 
     /**
      * 지금 지도에 마지막 수정 내용대로 나오는 관리자 등록 지점의 id.
      * enriched 에 MANUAL·manual-<id> 로 실렸고, 실린 collected_at(= 적재 때의 updated_at)이 마지막 수정 이후이며,
-     * 지도 조회(selectPhotoBoothViews)와 같이 살아있는 노출 브랜드와 좌표가 있어야 한다
+     * 지도 조회(selectPhotoBooths)와 같이 노출 브랜드(visiblePlatforms)이고 좌표가 있어야 한다
      */
-    // ponytail: PK 가 (platform, idx) 라 idx 만으로는 인덱스를 못 타고 enriched 를 한 번 훑는다. 느려지면 브랜드 code 를 platform 조건으로 함께 건다
-    fun findReflectedManualPhotoBoothIds(booths: Collection<ManualPhotoBooth>): Set<Long> {
-        if (booths.isEmpty()) return emptySet()
+    fun findReflectedManualPhotoBoothIds(
+        booths: Collection<ManualPhotoBooth>,
+        visiblePlatforms: Collection<String>,
+    ): Set<Long> {
+        if (booths.isEmpty() || visiblePlatforms.isEmpty()) return emptySet()
 
         val collectedAtById: Map<Long, LocalDateTime?> = queryFactory
             .select(enrichedPhotoBooth.key.idx, enrichedPhotoBooth.collectedAt)
             .from(enrichedPhotoBooth)
-            .join(
-                brand,
-            ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
             .where(
+                enrichedPhotoBooth.key.platform.`in`(visiblePlatforms),
                 enrichedPhotoBooth.sourceType.eq(PhotoBoothSourceType.MANUAL),
                 enrichedPhotoBooth.key.idx.`in`(booths.map { PhotoBoothKey.manualIdx(it.id!!) }),
                 enrichedPhotoBooth.location.isNotNull,
@@ -230,12 +222,10 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
             .toSet()
     }
 
-    /** 살아있는 브랜드는 code 가 유일해(V29) LEFT JOIN 이 행을 늘리지 않는다 */
-    private fun <T> JPAQuery<T>.fromAllWithBrand(query: MapQuery.GetPhotoBooths): JPAQuery<T> = this
+    private fun <T> JPAQuery<T>.fromAll(query: MapQuery.GetPhotoBooths): JPAQuery<T> = this
         .from(enrichedPhotoBooth)
-        .leftJoin(brand).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull)
         .where(
-            query.brandId?.let { brand.id.eq(it) },
+            query.platform?.let { enrichedPhotoBooth.key.platform.eq(it) },
             query.keyword?.let { enrichedPhotoBooth.name.containsIgnoreCase(it) },
             query.sourceType?.let { enrichedPhotoBooth.sourceType.eq(it) },
         )
@@ -244,31 +234,30 @@ class PhotoBoothQueryRepository(private val queryFactory: JPAQueryFactory, priva
     private fun radiusInDegrees(latitude: Double, radiusInMeters: Int): Double =
         radiusInMeters / (METERS_PER_DEGREE * cos(Math.toRadians(latitude))) * BBOX_MARGIN
 
-    private fun selectPhotoBoothViews(): JPAQuery<Tuple> = queryFactory
+    private fun selectPhotoBooths(): JPAQuery<Tuple> = queryFactory
         .select(
             enrichedPhotoBooth.key.platform,
             enrichedPhotoBooth.key.idx,
-            brand.name,
             enrichedPhotoBooth.name,
             enrichedPhotoBooth.address,
             enrichedPhotoBooth.location,
         )
         .from(enrichedPhotoBooth)
-        .join(
-            brand,
-        ).on(brand.code.eq(enrichedPhotoBooth.key.platform), brand.deletedAt.isNull, brand.exposeToMap.isTrue)
         .where(enrichedPhotoBooth.location.isNotNull)
 
-    private fun toPhotoBoothView(row: Tuple): PhotoBoothView = PhotoBoothView(
-        key = PhotoBoothKey(
+    private fun toPhotoBoothView(row: Tuple, brands: MapBrands): PhotoBoothView {
+        val key = PhotoBoothKey(
             platform = row.get(enrichedPhotoBooth.key.platform)!!,
             idx = row.get(enrichedPhotoBooth.key.idx)!!,
-        ),
-        brandName = row.get(brand.name)!!,
-        branchName = row.get(enrichedPhotoBooth.name)!!,
-        address = row.get(enrichedPhotoBooth.address),
-        location = row.get(enrichedPhotoBooth.location)!!,
-    )
+        )
+        return PhotoBoothView(
+            key = key,
+            brandName = brands.nameOf(key),
+            branchName = row.get(enrichedPhotoBooth.name)!!,
+            address = row.get(enrichedPhotoBooth.address),
+            location = row.get(enrichedPhotoBooth.location)!!,
+        )
+    }
 
     /**
      * 키 (platform, idx) 중 하나와 같은 부스. platform 은 브랜드 수만큼이라 platform 별 IN 을 OR 로 잇는다.

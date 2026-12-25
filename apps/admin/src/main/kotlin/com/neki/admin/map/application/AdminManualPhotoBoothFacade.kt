@@ -2,11 +2,11 @@ package com.neki.admin.map.application
 
 import com.neki.admin.map.api.ManualPhotoBoothAdminDto
 import com.neki.core.domain.vo.CountedPage
+import com.neki.domain.brand.service.BrandService
 import com.neki.domain.map.dto.ManualPhotoBoothCommand
 import com.neki.domain.map.dto.ManualPhotoBoothQuery
 import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.map.repository.PhotoBoothRepository
-import com.neki.domain.map.service.BrandService
 import com.neki.domain.map.service.ManualPhotoBoothService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,13 +24,13 @@ class AdminManualPhotoBoothFacade(
         query: ManualPhotoBoothQuery.GetManualPhotoBooths,
     ): ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths {
         val page: CountedPage<ManualPhotoBooth> = manualPhotoBoothService.getManualPhotoBooths(query)
-        val reflectedIds: Set<Long> = photoBoothRepository.findReflectedManualPhotoBoothIds(page.items)
+        val reflectedIds: Set<Long> = findReflectedIds(page.items)
         return ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.of(page, reflectedIds)
     }
 
     fun getManualPhotoBooth(manualPhotoBoothId: Long): ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.Item {
         val booth: ManualPhotoBooth = manualPhotoBoothService.getManualPhotoBooth(manualPhotoBoothId)
-        val reflectedIds: Set<Long> = photoBoothRepository.findReflectedManualPhotoBoothIds(listOf(booth))
+        val reflectedIds: Set<Long> = findReflectedIds(listOf(booth))
         return ManualPhotoBoothAdminDto.Response.GetManualPhotoBooths.Item.of(booth, manualPhotoBoothId in reflectedIds)
     }
 
@@ -50,4 +50,7 @@ class AdminManualPhotoBoothFacade(
     fun deleteManualPhotoBooth(command: ManualPhotoBoothCommand.DeleteManualPhotoBooth) {
         manualPhotoBoothService.deleteManualPhotoBooth(command)
     }
+
+    private fun findReflectedIds(booths: List<ManualPhotoBooth>): Set<Long> =
+        photoBoothRepository.findReflectedManualPhotoBoothIds(booths, brandService.getVisibleBrands().map { it.code })
 }

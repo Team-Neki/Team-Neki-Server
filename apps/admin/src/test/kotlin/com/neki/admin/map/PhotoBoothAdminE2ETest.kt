@@ -2,9 +2,9 @@ package com.neki.admin.map
 
 import com.neki.admin.auth.AdminTestSession
 import com.neki.core.code.ResultCode
-import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
+import com.neki.domain.brand.infra.persist.jpa.JpaBrandRepository
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.map.infra.persist.jpa.JpaManualPhotoBoothRepository
-import com.neki.domain.map.models.Brand
 import com.neki.domain.map.models.ManualPhotoBooth
 import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType

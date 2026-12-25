@@ -1,6 +1,6 @@
 package com.neki.api.testfixture
 
-import com.neki.domain.map.models.Brand
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaType

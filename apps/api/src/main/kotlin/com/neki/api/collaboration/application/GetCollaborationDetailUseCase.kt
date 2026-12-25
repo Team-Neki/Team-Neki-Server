@@ -6,7 +6,7 @@ import com.neki.core.annotation.UseCase
 import com.neki.core.code.ResultCode
 import com.neki.core.exception.BusinessException
 import com.neki.core.transaction.TransactionRunner
-import com.neki.domain.collaboration.client.MapClient
+import com.neki.domain.collaboration.client.BrandClient
 import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationBrand
@@ -22,7 +22,7 @@ import com.neki.domain.collaboration.service.CollaborationService
 @UseCase
 class GetCollaborationDetailUseCase(
     private val collaborationService: CollaborationService,
-    private val mapClient: MapClient,
+    private val brandClient: BrandClient,
     private val transactionRunner: TransactionRunner,
 ) {
     fun execute(query: CollaborationQuery.GetCollaboration): CollaborationResult.GetCollaboration {
@@ -33,7 +33,7 @@ class GetCollaborationDetailUseCase(
 
         // 목록에서 빠지는 브랜드(지도 미노출)의 콜라보는 상세도 없는 것으로 본다
         val brand: CollaborationBrand =
-            mapClient.findBrands().find { it.id == collaboration.brandId }
+            brandClient.findBrands().find { it.id == collaboration.brandId }
                 ?: throw BusinessException(ResultCode.NOT_FOUND)
 
         return CollaborationAssembler.toDetail(collaboration, images, brand, Collaboration.today())

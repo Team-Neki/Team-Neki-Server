@@ -23,7 +23,7 @@
 | O-A-3 | auto | `grep -c "LIFE_FOUR_CUT" modules/postgres/src/main/resources/db/migration/V32__add_platform_to_brand.sql` >= 1 |
 | O-A-4 | auto | `grep -cE "ON DELETE CASCADE\|USING GIN\|USING GIST" modules/postgres/src/main/resources/db/migration/V33__create_photo_booth_search_tables.sql` = 6 (두 벌) |
 | O-A-10 | auto | 카드·연결 테이블이 read/write 두 벌 : `grep -c "^CREATE TABLE tb_photo_booth_search_" modules/postgres/src/main/resources/db/migration/V33__create_photo_booth_search_tables.sql` = 4 |
-| O-A-5 | auto | `grep -c 'name = "platform"' domain/src/main/kotlin/com/neki/domain/map/models/Brand.kt` = 0 (BACKEND-228 부터 `code` 로 조인, V39 에서 컬럼 삭제) |
+| O-A-5 | auto | `grep -c 'name = "platform"' domain/src/main/kotlin/com/neki/domain/brand/models/Brand.kt` = 0 (BACKEND-228 부터 `code` 로 조인, V39 에서 컬럼 삭제) |
 | O-A-6 | auto | 컬럼명 전부 snake_case : `grep -ohE 'name = "[^"]+"' domain/src/main/kotlin/com/neki/domain/search/models/*.kt \| grep -c "[A-Z]"` = 0 |
 | O-A-7 | auto | 엔티티에 `unique = true` 없음 : `grep -rc "unique = true" domain/src/main/kotlin/com/neki/domain/search/models/ \| grep -v ":0" \| wc -l` = 0 |
 | O-A-8 | auto | `grep -c "@Immutable" domain/src/main/kotlin/com/neki/domain/search/models/PhotoBoothEnriched.kt domain/src/main/kotlin/com/neki/domain/search/models/SubwayStation.kt` 두 파일 모두 1 |

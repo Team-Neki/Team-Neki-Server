@@ -1,7 +1,7 @@
 package com.neki.batch.search.job
 
-import com.neki.domain.map.infra.persist.jpa.JpaBrandRepository
-import com.neki.domain.map.models.Brand
+import com.neki.domain.brand.infra.persist.jpa.JpaBrandRepository
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.search.infra.persist.jpa.JpaPhotoBoothEnrichedRepository
 import com.neki.domain.search.infra.persist.jpa.JpaPhotoBoothSearchRepository
 import com.neki.domain.search.infra.persist.jpa.JpaPhotoBoothSearchWriteRepository
