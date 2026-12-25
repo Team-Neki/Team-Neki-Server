@@ -173,6 +173,25 @@ class CollaborationE2ETest : MapE2ETestBase() {
     }
 
     @Test
+    @DisplayName("필터 - 브랜드 칩은 사용자가 지도에서 정한 브랜드 순서를 따른다")
+    fun filterChipsInUserOrder() {
+        insertCollaboration(photoism, "포토이즘 콜라보")
+        insertCollaboration(lifeFourCuts, "인생네컷 콜라보")
+        RestAssured.given()
+            .header("Authorization", "Bearer $accessToken")
+            .contentType(ContentType.JSON)
+            .body("""{"brandIds": [${lifeFourCuts.id}, ${photoism.id}]}""")
+            .`when`()
+            .put("/api/photo-booths/brand/order")
+            .then()
+            .statusCode(200)
+
+        post("/api/v1/collaborations/filter", """{"filterGroup": {}}""")
+            .statusCode(200)
+            .body("data.brandFilter.name", equalTo(listOf("인생네컷", "포토이즘")))
+    }
+
+    @Test
     @DisplayName("배너 - 진행 중 콜라보만 시작일 최신순으로 내려준다")
     fun banners() {
         val first: Long = insertCollaboration(photoism, "오늘 시작", start = today)

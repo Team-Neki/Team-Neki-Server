@@ -24,12 +24,14 @@ class BrandOrderService(
 ) {
 
     fun getOrderedBrand(query: MapQuery.GetBrand): List<Brand> {
-        val brands: List<Brand> = brandRepository.findAll().filter(Brand::exposeToMap)
+        val brandById: Map<Long, Brand> =
+            brandRepository.findAll().filter(Brand::exposeToMap).associateBy { it.id!! }
 
-        val sortOrderMap: Map<Long, Int> = userBrandOrderRepository.findSortOrderMapByUserId(query.userId)
-
-        return BrandOrderPolicy.sort(brands, sortOrderMap)
+        return orderBrandIds(query.userId, brandById.keys.toList()).map { brandById.getValue(it) }
     }
+
+    fun orderBrandIds(userId: Long, brandIds: List<Long>): List<Long> =
+        BrandOrderPolicy.sort(brandIds, userBrandOrderRepository.findSortOrderMapByUserId(userId))
 
     fun updateBrandOrder(command: MapCommand.UpdateBrandOrder) {
         val brandIds: List<Long> = command.brandIds

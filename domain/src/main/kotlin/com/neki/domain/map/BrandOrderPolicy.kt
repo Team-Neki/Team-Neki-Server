@@ -1,7 +1,5 @@
 package com.neki.domain.map
 
-import com.neki.domain.map.models.Brand
-
 /**
  * fileName       : BrandOrderPolicy
  * author         : darren
@@ -12,10 +10,10 @@ import com.neki.domain.map.models.Brand
  */
 object BrandOrderPolicy {
 
-    fun sort(brands: List<Brand>, sortOrderMap: Map<Long, Int>): List<Brand> = brands.sortedWith(
+    fun sort(brandIds: List<Long>, sortOrderMap: Map<Long, Int>): List<Long> = brandIds.sortedWith(
         compareBy(
-            { sortOrderMap[it.id] ?: Int.MAX_VALUE },
-            { it.id },
+            { sortOrderMap[it] ?: Int.MAX_VALUE },
+            { it },
         ),
     )
 }

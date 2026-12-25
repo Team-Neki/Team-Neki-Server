@@ -4,6 +4,7 @@ import com.neki.api.collaboration.application.dto.CollaborationResult
 import com.neki.core.annotation.UseCase
 import com.neki.domain.collaboration.client.MapClient
 import com.neki.domain.collaboration.dto.CollaborationQuery
+import com.neki.domain.collaboration.models.CollaborationBrand
 import com.neki.domain.collaboration.models.CollaborationFeed
 import com.neki.domain.collaboration.service.CollaborationService
 
@@ -19,7 +20,11 @@ class GetCollaborationFilterUseCase(
     private val mapClient: MapClient,
 ) {
     fun execute(query: CollaborationQuery.GetFilter): CollaborationResult.GetFilter {
-        val feed: CollaborationFeed = collaborationService.getFeed(mapClient.findOrderedBrands(query.userId))
+        val brandById: Map<Long, CollaborationBrand> = mapClient.findBrands().associateBy { it.id }
+        val orderedBrands: List<CollaborationBrand> =
+            mapClient.orderBrandIds(query.userId, brandById.keys.toList()).map { brandById.getValue(it) }
+
+        val feed: CollaborationFeed = collaborationService.getFeed(orderedBrands)
 
         return CollaborationResult.GetFilter(
             brandCounts = feed.brandCounts(query.filter),

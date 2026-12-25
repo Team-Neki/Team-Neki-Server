@@ -1,8 +1,7 @@
 package com.neki.api.collaboration.infra.client
 
-import com.neki.api.map.application.GetBrandUseCase
 import com.neki.api.map.application.GetVisibleBrandsUseCase
-import com.neki.api.map.application.dto.MapResult
+import com.neki.api.map.application.OrderBrandIdsUseCase
 import com.neki.domain.collaboration.client.MapClient
 import com.neki.domain.collaboration.models.CollaborationBrand
 import com.neki.domain.map.dto.MapQuery
@@ -17,14 +16,13 @@ import org.springframework.stereotype.Component
 @Component
 class CollaborationMapClient(
     private val getVisibleBrandsUseCase: GetVisibleBrandsUseCase,
-    private val getBrandUseCase: GetBrandUseCase,
+    private val orderBrandIdsUseCase: OrderBrandIdsUseCase,
 ) : MapClient {
 
-    override fun findBrands(): List<CollaborationBrand> = getVisibleBrandsUseCase.execute().map { it.toBrand() }
+    override fun findBrands(): List<CollaborationBrand> = getVisibleBrandsUseCase.execute().map {
+        CollaborationBrand(id = it.id, name = it.name, logoStorageKey = it.storageKey)
+    }
 
-    override fun findOrderedBrands(userId: Long): List<CollaborationBrand> =
-        getBrandUseCase.execute(MapQuery.GetBrand(userId)).map { it.toBrand() }
-
-    private fun MapResult.GetBrand.toBrand(): CollaborationBrand =
-        CollaborationBrand(id = id, name = name, logoStorageKey = storageKey)
+    override fun orderBrandIds(userId: Long, brandIds: List<Long>): List<Long> =
+        orderBrandIdsUseCase.execute(MapQuery.OrderBrandIds(userId, brandIds))
 }
