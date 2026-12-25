@@ -35,8 +35,8 @@ class PublishDictionaryTasklet(
             if (version != null) {
                 publicationService.publish(PublicationCommand.Publish(FEATURE, version, actorId))
             } else {
-                // 실행 시각이 초 단위로 밀려도 주기가 1분씩 늦어지지 않게 분 단위로 자른다
-                publicationService.reconcile(FEATURE, LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES))
+                // 파드가 뜨는 시간이 매번 달라, 12:01 로 기록하면 14:00 실행이 120분이 안 됐다고 보고 건너뛴다. 예약 시각에 맞게 시 단위로 자른다
+                publicationService.reconcile(FEATURE, LocalDateTime.now().truncatedTo(ChronoUnit.HOURS))
             }
         }
         log.info(

@@ -44,7 +44,7 @@ object PublicationAdminDto {
             val scheduleEnabled: Boolean,
             val scheduleIntervalMinutes: Int,
             val activeVersion: VersionInfo?,
-            // 스케줄 실행이 마지막으로 확인한 시각(분 단위). 확인한 적 없으면 null
+            // 스케줄 실행이 마지막으로 확인한 시각(시 단위). 확인한 적 없으면 null
             val lastScheduledAt: LocalDateTime?,
         )
 

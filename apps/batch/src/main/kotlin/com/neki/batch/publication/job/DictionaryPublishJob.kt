@@ -23,11 +23,11 @@ import org.springframework.transaction.PlatformTransactionManager
  * 검색 사전 발행 잡. Prefect 의 dictionary-publish flow 가 띄운다.
  *
  *   --spring.batch.job.name=dictionaryPublishJob version=3 actorId=12   # 버전 3 발행(어드민 발행 버튼)
- *   --spring.batch.job.name=dictionaryPublishJob                         # 스케줄 실행(매시 정각)
+ *   --spring.batch.job.name=dictionaryPublishJob                         # 스케줄 실행(2시간마다)
  *
  * run.id 만 올리는 incrementer 로 같은 인자도 매번 새 JobInstance 다. 같은 키에 같은 본문을 올리므로 다시 돌려도 결과가 같다.
  * RunIdIncrementer 는 쓰지 않는다. 직전 실행의 파라미터를 그대로 물려받아, 발행(version=3) 다음의 스케줄 실행(인자 없음)이
- * version=3 을 받아 매시간 다시 발행하기 때문이다.
+ * version=3 을 받아 실행마다 다시 발행하기 때문이다.
  * 같은 기능의 발행은 TB_PUBLICATION 행 락으로 줄 서고, Prefect deployment 의 concurrency_limit 도 1 이다.
  */
 @Configuration("dictionaryPublishJobDefinition") // 기본 빈 이름이 Job 빈(dictionaryPublishJob)과 겹쳐 따로 준다

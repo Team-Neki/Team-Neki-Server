@@ -40,7 +40,7 @@ class PublicationAdminController(private val facade: AdminPublicationFacade) {
         summary = "발행 설정 변경",
         description = """
             넘긴 값만 바꾼다. prefix 를 바꿔도 바로 올리지 않고 다음 발행이나 스케줄 실행이 새 prefix 에 쓴다.
-            스케줄 실행은 Prefect 가 매시 정각에 돌리므로 주기는 60분 단위로 맞춰진다(60분 미만은 60분처럼 동작).
+            스케줄 실행은 Prefect 가 2시간마다 돌리므로 주기는 120분 단위로 올림된다(120분 이하는 모두 120분처럼 동작).
         """,
     )
     @PatchMapping

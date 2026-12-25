@@ -151,23 +151,23 @@ sequenceDiagram
 
 ## 스케줄 실행
 
-Prefect `dictionary-publish` deployment 가 매시 정각(KST)에 버전 인자 없이 `dictionaryPublishJob`을 띄웁니다. 잡은 아래를 합니다.
+Prefect `dictionary-publish` deployment 가 2시간마다(짝수 시 정각, KST) 버전 인자 없이 `dictionaryPublishJob`을 띄웁니다. 잡은 아래를 합니다.
 
 1. `TB_PUBLICATION` 행을 `FOR UPDATE`로 잡고 `schedule_enabled`, 활성 버전 존재, `last_scheduled_at`이 null 이거나 주기 이상 지났는지 확인합니다. 아니면 아무것도 하지 않고 성공으로 끝냅니다.
-2. `last_scheduled_at`을 실행 시각(분 단위로 자름)으로 갱신합니다. Job 파드 기동으로 몇십 초 밀려도 주기가 어긋나지 않게 하기 위해서입니다.
+2. `last_scheduled_at`을 실행 시각(시 단위로 자름)으로 갱신합니다. Job 파드가 뜨는 시간이 매번 달라, 분까지 남기면 12:01 에 기록한 다음 14:00 실행이 120분이 안 됐다고 보고 건너뛰기 때문입니다.
 3. 지금 prefix 아래 활성 버전 키를 HEAD 해서 `sha256` 메타데이터가 버전 checksum 과 같으면 이력 없이 끝냅니다.
 4. 객체가 없거나(404) 메타데이터가 다르면 다시 올리고 `SCHEDULED` 이력(`SUCCESS` 또는 `FAILURE`)을 남깁니다.
 5. HEAD 가 404 말고 다른 이유(403 권한 등)로 실패하면 S3 상태를 모르므로 올리지 않고 이력 없이 잡을 실패시킵니다. 이력을 남기면 권한 문제가 풀릴 때까지 주기마다 쌓여 발행·롤백 이력이 묻히기 때문입니다. 알림은 flow run 실패로 받습니다.
 
-주기(`schedule_interval_minutes`)는 1~1440 을 받지만 실행이 매시 정각뿐이라 60분 단위로 맞춰집니다. 60분 미만은 60분처럼 동작합니다.
+주기(`schedule_interval_minutes`)는 1~1440 을 받지만 실행이 2시간마다라 120분 단위로 올림됩니다. 120분 이하(V55 기본값 60 포함)는 모두 120분처럼 동작합니다.
 
-잡은 `RunIdIncrementer` 대신 `run.id`만 올리는 incrementer 를 씁니다. `RunIdIncrementer`는 직전 실행의 파라미터를 물려받아, `version=3` 발행 다음의 스케줄 실행(인자 없음)이 `version=3`을 받아 매시간 다시 발행하게 됩니다.
+잡은 `RunIdIncrementer` 대신 `run.id`만 올리는 incrementer 를 씁니다. `RunIdIncrementer`는 직전 실행의 파라미터를 물려받아, `version=3` 발행 다음의 스케줄 실행(인자 없음)이 `version=3`을 받아 실행마다 다시 발행하게 됩니다.
 
 ## 실패 시 동작
 
 - 발행 요청 실패 : Prefect 에 닿지 않거나 deployment 가 없으면 503 `D-24`. 이력은 남지 않음
 - 발행 업로드 실패 : 잡이 `FAILURE` 이력(예외 메시지 500자까지)을 새 트랜잭션으로 커밋한 뒤 실패로 끝남. 활성 버전과 `s3_key`는 그대로이고 flow run 이 실패로 표시됨
-- 스케줄 업로드 실패 : `SCHEDULED`·`FAILURE` 이력을 남기고 잡이 실패함. 다음 정각에 다시 시도함
+- 스케줄 업로드 실패 : `SCHEDULED`·`FAILURE` 이력을 남기고 잡이 실패함. `last_scheduled_at`도 갱신되므로 설정한 주기가 지난 다음 실행에서 다시 시도함
 - 사전 쓰기 충돌 : 트랜잭션 전체를 롤백하고 409. 키워드 행만 남는 일은 없음
 - DB 오류 : 공통 `DataAccessException` 처리로 503 `D-99`
 

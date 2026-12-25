@@ -24,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * dictionaryPublishJob 을 H2 와 가짜 저장소로 끝까지 돌린다. 버전은 어드민이 만든다고 보고 직접 넣는다.
@@ -157,7 +159,7 @@ class DictionaryPublishJobTest {
         launch() shouldBe BatchStatus.COMPLETED
         storage.objects.keys shouldBe emptySet()
 
-        publicationRepository.save(publication().apply { updateSettings(null, true, null) })
+        publicationRepository.save(publication().apply { updateSettings(null, true, 1440) })
         launch() shouldBe BatchStatus.COMPLETED
         storage.objects.getValue(key(1)).sha256 shouldBe version(1).checksum
         with(history().first()) {
@@ -165,9 +167,11 @@ class DictionaryPublishJobTest {
             result shouldBe PublicationOutcome.SUCCESS
             actorId shouldBe null
         }
-        publication().lastScheduledAt.shouldNotBeNull()
+        // 파드 기동이 늦어도 다음 예약 실행을 건너뛰지 않게 시 단위로 남긴다
+        val scheduledAt: LocalDateTime = publication().lastScheduledAt.shouldNotBeNull()
+        scheduledAt shouldBe scheduledAt.truncatedTo(ChronoUnit.HOURS)
 
-        // 주기(60분)가 되지 않았으면 다시 보지 않는다
+        // 주기(1440분)가 되지 않았으면 다시 보지 않는다
         storage.objects.clear()
         launch() shouldBe BatchStatus.COMPLETED
         storage.objects.keys shouldBe emptySet()
