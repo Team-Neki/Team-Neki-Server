@@ -9,6 +9,7 @@ import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaKey
 import com.neki.domain.media.models.MediaStatus
 import com.neki.domain.media.models.MediaStorageUploadTicket
+import com.neki.domain.media.models.MediaType
 import com.neki.domain.media.models.MediaUploadTicket
 import com.neki.domain.media.models.MediaUploadTickets
 import com.neki.domain.media.models.StoredObject
@@ -46,9 +47,14 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
     /**
      * storageKey -> mediaId. 업로드 확정 전 미디어도 찾는다. 없는 storageKey 가 하나라도 있으면 UPLOAD_FAILED
      * (mediaId 로 받던 때 없는 id 가 업로드 확정에서 실패하던 것과 같은 결과).
+     * 관리자 경로 전용이라 공유 저장 복사본(비 관리자 PHOTO_BOOTH)은 보지 않는다.
      */
     fun getMediaIds(query: MediaQuery.GetMediaIds): Map<String, Long> {
+        // storage_key 하나에 여러 행이 생기는 것은 공유 저장 복사본(비 관리자 PHOTO_BOOTH)뿐이라 그 행들을 제외한다.
+        // 관리자 표시가 없는 기존 로고(V43 이전 업로드)는 브랜드 수정에서 그대로 다시 보낼 수 있어 남긴다.
+        // admin 키는 MediaKey 가 UUID 로 새로 만들고 복사 대상(PHOTO_BOOTH)이 아니라 남은 행끼리는 겹치지 않는다.
         val mediaIds: Map<String, Long> = mediaRepository.getMediasByStorageKeys(query.storageKeys.distinct())
+            .filterNot { !it.adminManaged && it.mediaType == MediaType.PHOTO_BOOTH }
             .associate { it.storageKey to it.id!! }
         if (!mediaIds.keys.containsAll(query.storageKeys)) throw BusinessException(ResultCode.UPLOAD_FAILED)
         return mediaIds
@@ -189,6 +195,9 @@ class MediaService(private val mediaRepository: MediaRepository, private val med
         }
     }
 
+    /**
+     * 행 상태만 DELETED 로 바꾸며 S3 객체는 지우지 않는다 (같은 storage_key 를 다른 소유자 행이 쓸 수 있다).
+     */
     fun deleteMedias(command: MediaCommand.DeleteMedias): List<Media> {
         val foundMedias: List<Media> = mediaRepository.getActiveMedias(command.ownerId, command.mediaIds)
         foundMedias.forEach { it.markAsDeleted() }

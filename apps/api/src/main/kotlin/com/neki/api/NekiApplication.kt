@@ -2,8 +2,11 @@ package com.neki.api
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.autoconfigure.domain.EntityScan
+import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.runApplication
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Profile
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.scheduling.annotation.EnableScheduling
 
@@ -15,7 +18,15 @@ import org.springframework.scheduling.annotation.EnableScheduling
 @EntityScan("com.neki.domain", "com.neki.core")
 @EnableJpaRepositories("com.neki.api", "com.neki.domain")
 @EnableScheduling
-class NekiApplication
+class NekiApplication {
+
+    // staging·prod 의 migrate 는 apps/migration Job 만 한다 (deploy-migration-{staging,prod}.yml).
+    // 미적용 마이그레이션이 있으면 기동을 거부하고, 롤링 업데이트라 기존 파드가 계속 받는다.
+    // local·test 는 지금처럼 기동 시 migrate 한다.
+    @Bean
+    @Profile("staging", "prod")
+    fun flywayValidateOnly(): FlywayMigrationStrategy = FlywayMigrationStrategy { it.validate() }
+}
 
 fun main(args: Array<String>) {
     runApplication<NekiApplication>(*args)

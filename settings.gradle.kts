@@ -6,6 +6,7 @@ include(
     ":apps:api",
     ":apps:admin",
     ":apps:batch",
+    ":apps:migration",
     ":modules:postgres",
     ":modules:redis",
     ":modules:aws",

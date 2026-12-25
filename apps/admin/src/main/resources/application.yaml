@@ -14,7 +14,7 @@ spring:
       ddl-auto: validate
     open-in-view: false
   flyway:
-    # apps/api가 migrate하며 admin의 FlywayMigrationStrategy는 validate만 수행한다.
+    # apps/migration Job이 migrate하며 admin의 FlywayMigrationStrategy는 validate만 수행한다.
     enabled: true
   session:
     timeout: 24h
