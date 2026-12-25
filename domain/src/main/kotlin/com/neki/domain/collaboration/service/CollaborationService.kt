@@ -1,76 +1,39 @@
 package com.neki.domain.collaboration.service
 
 import com.neki.core.code.ResultCode
-import com.neki.core.domain.vo.Page
 import com.neki.core.exception.BusinessException
 import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
-import com.neki.domain.collaboration.models.CollaborationCondition
-import com.neki.domain.collaboration.models.CollaborationCount
+import com.neki.domain.collaboration.models.CollaborationBrand
+import com.neki.domain.collaboration.models.CollaborationFeed
+import com.neki.domain.collaboration.models.CollaborationImage
 import com.neki.domain.collaboration.repository.CollaborationRepository
 import org.springframework.stereotype.Component
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * fileName       : CollaborationService
  * author         : koo
  * date           : 2026. 12. 26.
- * description    : 콜라보 조회. 노출 브랜드의 콜라보만 내려주고 상태는 오늘(KST) 기준으로 정한다.
- *   visibleBrandIds 는 query 에 없는 값이라 유스케이스가 map 도메인에서 받아 함께 넘긴다
+ * description    : 노출 중인 콜라보 조회
  */
 @Component
 class CollaborationService(private val collaborationRepository: CollaborationRepository) {
 
-    fun getCollaborations(
-        query: CollaborationQuery.GetCollaborations,
-        visibleBrandIds: Collection<Long>,
-    ): Page<Collaboration> {
-        val condition: CollaborationCondition = toCondition(query.filter, visibleBrandIds)
-            ?: return Page(emptyList(), false)
+    // ponytail: 요청마다 전체(2026-12 staging 645건)를 읽어 메모리에서 거르고 정렬한다. 상태가 오늘 날짜로 정해지고
+    // 정렬에 다른 도메인의 브랜드 이름이 들어가서다. 수천 건이 되면 짧은 TTL 캐시나 SQL 정렬로 바꾼다
+    fun getFeed(brands: List<CollaborationBrand>): CollaborationFeed =
+        CollaborationFeed(collaborationRepository.findAllExposed(), brands, Collaboration.today())
 
-        return query.pagination.slice(collaborationRepository.findAll(condition, query.pagination))
-    }
-
-    fun countCollaborations(
-        query: CollaborationQuery.GetFilter,
-        visibleBrandIds: Collection<Long>,
-    ): List<CollaborationCount> {
-        val condition: CollaborationCondition = toCondition(query.filter, visibleBrandIds) ?: return emptyList()
-
-        return collaborationRepository.countByBrandAndStatus(condition)
-    }
-
-    /**
-     * 숨김, 이미지 없음, 노출하지 않는 브랜드의 콜라보는 없는 것으로 본다
-     */
-    fun getCollaboration(query: CollaborationQuery.GetCollaboration, visibleBrandIds: Collection<Long>): Collaboration {
-        val condition: CollaborationCondition = toCondition(CollaborationQuery.Filter(), visibleBrandIds)
+    fun getCollaboration(query: CollaborationQuery.GetCollaboration): Collaboration =
+        collaborationRepository.findExposedById(query.collaborationId)
             ?: throw BusinessException(ResultCode.NOT_FOUND)
 
-        return collaborationRepository.findById(query.collaborationId, condition)
-            ?: throw BusinessException(ResultCode.NOT_FOUND)
-    }
+    fun getImages(collaboration: Collaboration): List<CollaborationImage> =
+        collaborationRepository.findImages(collaboration.id)
 
-    /**
-     * 브랜드 필터를 노출 브랜드로 좁힌다. 남는 브랜드가 없으면 조회할 것이 없어 null
-     */
-    private fun toCondition(
-        filter: CollaborationQuery.Filter,
-        visibleBrandIds: Collection<Long>,
-    ): CollaborationCondition? {
-        val brandIds: List<Long> = filter.brandIds.ifEmpty { visibleBrandIds.toList() }.filter { it in visibleBrandIds }
-        if (brandIds.isEmpty()) return null
-
-        return CollaborationCondition(
-            brandIds = brandIds.distinct(),
-            statuses = filter.statuses.distinct(),
-            excludeIds = filter.excludeIds.distinct(),
-            today = LocalDate.now(KOREA_ZONE),
-        )
-    }
-
-    companion object {
-        private val KOREA_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
+    fun getMainImages(collaborations: List<Collaboration>): List<CollaborationImage> = if (collaborations.isEmpty()) {
+        emptyList()
+    } else {
+        collaborationRepository.findMainImages(collaborations.map { it.id })
     }
 }

@@ -1,28 +1,19 @@
 package com.neki.domain.collaboration.dto
 
 import com.neki.core.domain.vo.Pagination
-import com.neki.domain.collaboration.models.CollaborationStatus
+import com.neki.domain.collaboration.models.CollaborationFilter
 
 /**
  * fileName       : CollaborationQuery
  * author         : koo
  * date           : 2026. 12. 26.
- * description    : Collaboration domain query
+ * description    : Collaboration domain query.
  */
 object CollaborationQuery {
+    data class GetCollaborations(val filter: CollaborationFilter, val pagination: Pagination)
 
-    /**
-     * 필터끼리는 AND, 한 필터 안의 값끼리는 OR. 빈 목록이면 그 필터를 걸지 않는다
-     */
-    data class Filter(
-        val brandIds: List<Long> = emptyList(),
-        val statuses: List<CollaborationStatus> = emptyList(),
-        val excludeIds: List<Long> = emptyList(),
-    )
+    /** userId 는 브랜드 칩을 사용자의 지도 브랜드 필터와 같은 순서로 놓는 데 쓴다 */
+    data class GetFilter(val userId: Long, val filter: CollaborationFilter)
 
-    data class GetCollaborations(val userId: Long, val filter: Filter, val pagination: Pagination)
-
-    data class GetFilter(val userId: Long, val filter: Filter)
-
-    data class GetCollaboration(val userId: Long, val collaborationId: Long)
+    data class GetCollaboration(val collaborationId: Long)
 }

@@ -1,5 +1,6 @@
 package com.neki.api.collaboration.api.dto
 
+import com.neki.domain.collaboration.models.CollaborationStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -77,7 +78,7 @@ object CollaborationRequest {
         @field:Valid
         val excludeCollaborationFilter: ExcludeCollaborationFilter? = null,
 
-        @field:Schema(description = "정렬 필터. 현재 DEFAULT 뿐이며 진행 중 → 진행 예정 → 종료 순, 같은 상태면 시작일 최신 순")
+        @field:Schema(description = "정렬 필터. 현재 DEFAULT 뿐이며 처음 수집된 날 최신순 → 오픈일 빠른 순 → 브랜드 이름순 → ID 순")
         @field:Valid
         val sortFilter: SortFilter? = null,
     ) {
@@ -107,7 +108,7 @@ object CollaborationRequest {
             @Schema(name = "CollaborationStatusRequest")
             data class Status(
                 @field:Schema(description = "상태", example = "ONGOING")
-                val type: CollaborationResponse.StatusType,
+                val type: CollaborationStatus,
             )
         }
 

@@ -2,53 +2,73 @@ package com.neki.api.collaboration.application.dto
 
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationBrand
-import com.neki.domain.collaboration.models.CollaborationCount
-import com.neki.domain.collaboration.models.CollaborationStatus
+import com.neki.domain.collaboration.models.CollaborationFeed
+import com.neki.domain.collaboration.models.CollaborationImage
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.time.LocalDate
 
 /**
  * fileName       : CollaborationAssembler
  * author         : koo
  * date           : 2026. 12. 26.
- * description    : 콜라보에 브랜드를 붙여 결과로 조립한다
+ * description    : 콜라보에 이미지와 브랜드를 붙여 응답 항목으로 조립한다
  */
 object CollaborationAssembler {
 
-    /**
-     * brand 는 콜라보의 brandId 로 찾은 노출 브랜드다. 조회가 노출 브랜드로 좁혀져 있어 항상 있다.
-     * 이름이 없으면(title, admin_title 모두 NULL) 응답의 이름이 비지 않게 브랜드 이름을 쓴다
-     */
-    fun toCollaboration(collaboration: Collaboration, brand: CollaborationBrand): CollaborationResult.Collaboration =
-        CollaborationResult.Collaboration(
-            collaborationId = collaboration.id,
-            name = collaboration.name ?: brand.name,
-            description = collaboration.description,
-            brandId = brand.id,
-            brandName = brand.name,
-            brandLogoStorageKey = brand.logoStorageKey,
-            status = collaboration.status,
-            startOn = collaboration.startOn,
-            endOn = collaboration.endOn,
-            isNew = collaboration.isNew,
-            sourceUrl = collaboration.sourceUrl,
-            sourceType = collaboration.sourceType,
-            imageKeys = collaboration.imageKeys,
-        )
+    private val log: Logger = LoggerFactory.getLogger(javaClass)
 
     /**
-     * 0건인 칩도 내려준다. 브랜드는 ID 순, 상태는 ONGOING, UPCOMING, END 순
+     * Workflow 는 이미지가 없는 게시물을 반영하지 않는다. 그래도 대표 이미지가 없으면 목록 전체를 실패시키지 않고 그 항목만 뺀다.
      */
-    fun toFilter(brands: List<CollaborationBrand>, counts: List<CollaborationCount>): CollaborationResult.GetFilter {
-        val brandCounts: Map<Long, Int> = counts.groupingBy { it.brandId }.fold(0) { sum, it -> sum + it.count }
-        val statusCounts: Map<CollaborationStatus, Int> =
-            counts.groupingBy { it.status }.fold(0) { sum, it -> sum + it.count }
+    fun toItems(
+        collaborations: List<Collaboration>,
+        mainImages: List<CollaborationImage>,
+        feed: CollaborationFeed,
+    ): List<CollaborationResult.Item> {
+        val mainImageById: Map<Long, CollaborationImage> = mainImages.associateBy { it.id.collaborationId }
 
-        return CollaborationResult.GetFilter(
-            brands = brands.sortedBy { it.id }.map {
-                CollaborationResult.GetFilter.BrandCount(id = it.id, name = it.name, count = brandCounts[it.id] ?: 0)
-            },
-            statuses = CollaborationStatus.entries.map {
-                CollaborationResult.GetFilter.StatusCount(status = it, count = statusCounts[it] ?: 0)
-            },
-        )
+        return collaborations.mapNotNull { collaboration ->
+            val mainImage: CollaborationImage = mainImageById[collaboration.id]
+                ?: run {
+                    log.warn("Collaboration has no main image. collaborationId={}", collaboration.id)
+                    return@mapNotNull null
+                }
+            val brand: CollaborationBrand = feed.brandOf(collaboration)
+
+            CollaborationResult.Item(
+                collaborationId = collaboration.id,
+                name = nameOf(collaboration, brand),
+                mainImageStorageKey = mainImage.storageKey,
+                brand = brand,
+                status = collaboration.statusOn(feed.today),
+                startDate = collaboration.startDate,
+                endDate = collaboration.endDate,
+                isNew = collaboration.isNewOn(feed.today),
+            )
+        }
     }
+
+    fun toDetail(
+        collaboration: Collaboration,
+        images: List<CollaborationImage>,
+        brand: CollaborationBrand,
+        today: LocalDate,
+    ): CollaborationResult.GetCollaboration = CollaborationResult.GetCollaboration(
+        collaborationId = collaboration.id,
+        name = nameOf(collaboration, brand),
+        imageStorageKeys = images.map { it.storageKey },
+        brand = brand,
+        status = collaboration.statusOn(today),
+        startDate = collaboration.startDate,
+        endDate = collaboration.endDate,
+        isNew = collaboration.isNewOn(today),
+        description = collaboration.description,
+        sourceUrl = collaboration.sourceUrl,
+        sourceType = collaboration.sourceType,
+    )
+
+    // 제목은 enrich 가 다시 돌기 전의 행에만 없다
+    private fun nameOf(collaboration: Collaboration, brand: CollaborationBrand): String =
+        collaboration.displayTitle ?: brand.name
 }

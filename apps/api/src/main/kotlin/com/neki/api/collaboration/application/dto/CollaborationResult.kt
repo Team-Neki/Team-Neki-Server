@@ -1,5 +1,6 @@
 package com.neki.api.collaboration.application.dto
 
+import com.neki.domain.collaboration.models.CollaborationBrand
 import com.neki.domain.collaboration.models.CollaborationSourceType
 import com.neki.domain.collaboration.models.CollaborationStatus
 import java.time.LocalDate
@@ -11,31 +12,37 @@ import java.time.LocalDate
  * description    : Collaboration domain result
  */
 object CollaborationResult {
-
-    data class GetCollaborations(val collaborations: List<Collaboration>, val hasNext: Boolean)
-
-    /**
-     * 목록 항목과 상세가 같이 쓴다. imageKeys 는 image_order 순이고 비어 있지 않다
-     */
-    data class Collaboration(
+    data class Item(
         val collaborationId: Long,
         val name: String,
-        val description: String?,
-        val brandId: Long,
-        val brandName: String,
-        val brandLogoStorageKey: String?,
+        val mainImageStorageKey: String,
+        val brand: CollaborationBrand,
         val status: CollaborationStatus,
-        val startOn: LocalDate?,
-        val endOn: LocalDate?,
+        val startDate: LocalDate?,
+        val endDate: LocalDate?,
         val isNew: Boolean,
-        val sourceUrl: String,
-        val sourceType: CollaborationSourceType,
-        val imageKeys: List<String>,
     )
 
-    data class GetFilter(val brands: List<BrandCount>, val statuses: List<StatusCount>) {
-        data class BrandCount(val id: Long, val name: String, val count: Int)
+    data class GetCollaborations(val items: List<Item>, val hasNext: Boolean)
 
-        data class StatusCount(val status: CollaborationStatus, val count: Int)
-    }
+    data class GetBanners(val items: List<Item>)
+
+    data class GetFilter(
+        val brandCounts: Map<CollaborationBrand, Int>,
+        val statusCounts: Map<CollaborationStatus, Int>,
+    )
+
+    data class GetCollaboration(
+        val collaborationId: Long,
+        val name: String,
+        val imageStorageKeys: List<String>,
+        val brand: CollaborationBrand,
+        val status: CollaborationStatus,
+        val startDate: LocalDate?,
+        val endDate: LocalDate?,
+        val isNew: Boolean,
+        val description: String?,
+        val sourceUrl: String,
+        val sourceType: CollaborationSourceType,
+    )
 }

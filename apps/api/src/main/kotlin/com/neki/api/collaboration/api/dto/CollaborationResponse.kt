@@ -1,5 +1,7 @@
 package com.neki.api.collaboration.api.dto
 
+import com.neki.domain.collaboration.models.CollaborationSourceType
+import com.neki.domain.collaboration.models.CollaborationStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
 
@@ -26,7 +28,7 @@ object CollaborationResponse {
         @Schema(name = "CollaborationStatusFilterInfo")
         data class StatusFilter(
             @field:Schema(description = "상태", example = "ONGOING")
-            val type: StatusType,
+            val type: CollaborationStatus,
             @field:Schema(description = "filterGroup 을 전부 적용한 현재 목록 안의 해당 상태 콜라보 수. 0 일 수 있음", example = "5")
             val count: Int,
         )
@@ -56,15 +58,18 @@ object CollaborationResponse {
             )
             val brandImageUrl: String?,
             @field:Schema(description = "상태", example = "ONGOING")
-            val status: StatusType,
-            @field:Schema(description = "시작 일시. 모르면 null")
+            val status: CollaborationStatus,
+            @field:Schema(description = "시작 일시. 모르면 null 이고 진행 중으로 봅니다")
             val startDate: LocalDateTime?,
-            @field:Schema(description = "종료 일시. 모르면 null")
+            @field:Schema(description = "종료 일시. 모르면 null 이고 화면에는 미정으로 표시합니다")
             val endDate: LocalDateTime?,
-            @field:Schema(description = "새 콜라보 여부(시작 7일 이내)", example = "true")
+            @field:Schema(description = "새 콜라보 여부(앱에 처음 노출된 날부터 3일)", example = "true")
             val isNew: Boolean,
         )
     }
+
+    @Schema(name = "CollaborationBannersResponse")
+    data class GetBanners(val collaborations: List<GetCollaborations.Collaboration>)
 
     @Schema(name = "CollaborationDetailResponse")
     data class GetCollaboration(
@@ -80,7 +85,7 @@ object CollaborationResponse {
         val brandImageUrl: String?,
         val brandName: String,
 
-        val status: StatusType,
+        val status: CollaborationStatus,
         val startDate: LocalDateTime?,
         val endDate: LocalDateTime?,
 
@@ -89,20 +94,9 @@ object CollaborationResponse {
 
         @field:Schema(description = "원문 링크. 없으면 null")
         val sourceUrl: String?,
-        val sourceType: SourceType?,
+        val sourceType: CollaborationSourceType?,
     ) {
         @Schema(name = "CollaborationImageInfo")
         data class Image(val imageUrl: String)
-
-        enum class SourceType {
-            WEB,
-            INSTAGRAM,
-        }
-    }
-
-    enum class StatusType {
-        ONGOING,
-        UPCOMING,
-        END,
     }
 }
