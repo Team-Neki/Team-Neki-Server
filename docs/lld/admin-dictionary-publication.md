@@ -178,7 +178,7 @@ Prefect `dictionary-publish` deployment 가 2시간마다(짝수 시 정각, KST
 - V55 는 앱 코드와 분리한 마이그레이션 PR 로 먼저 머지하고 Deploy Migration(staging -> prod)을 돌린 뒤 앱 PR 을 머지함
 - S3 쓰기는 기존 `aws.s3` 자격 증명과 버킷을 그대로 씀. IAM 정책이 prefix 단위로 제한되어 있으면 `search/dictionary/*`의 `PutObject`·`GetObject`(HEAD) 권한을 추가해야 함
 - 스케줄은 기본으로 꺼져 있음(`schedule_enabled = false`). 첫 버전을 발행한 뒤 필요하면 켬
-- 발행 실행(BACKEND-336) 순서 : 이 레포 머지 -> `deploy-batch.yml`로 batch 이미지 갱신 -> Workflow 의 `dictionary-publish` deployment 등록 -> admin-api 배포. deployment 가 없을 때 발행 버튼을 누르면 503 `D-24`이고 다른 기능에는 영향 없음
+- 발행 실행(BACKEND-336) 순서 : 이 레포 머지 -> `deploy-batch.yml`(stg, prod)로 batch 이미지 갱신 -> Workflow 머지 -> **Workflow `build.yml`을 `environment=prod`로 수동 실행**(main 머지는 staging 만 배포함) -> prod Prefect 에 `dictionary-publish/dictionary-publish` 등록 확인 -> admin-api 배포 -> 어드민 웹. admin-api 가 먼저 나가면 발행 버튼은 503 `D-24`이고, 빠진 정합 스케줄러를 대신할 실행도 없음
 
 ## 다음 단계
 
