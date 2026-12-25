@@ -28,11 +28,15 @@ class ArchitectureRulesTest {
             "support",
             "notification",
             "search",
+            "collaboration",
+            // apps/admin 전용 도메인. apps/api 계층이 없어 격리 대상에서는 빠지고 domain 모듈 규칙만 받는다
+            "dictionary",
+            "publication",
         )
 
         /** 격리 검증 대상 도메인 (user는 알려진 예외로 제외) */
         private val ISOLATED_DOMAINS =
-            listOf("photo", "media", "pose", "map", "support", "notification", "search")
+            listOf("photo", "media", "pose", "map", "support", "notification", "search", "collaboration")
 
         // 앱 루트가 com.neki.api 라서 "..api.." 는 :apps:api 전체와 매칭된다.
         // 계층으로서의 api 를 가리킬 때는 반드시 아래 상수를 쓴다.

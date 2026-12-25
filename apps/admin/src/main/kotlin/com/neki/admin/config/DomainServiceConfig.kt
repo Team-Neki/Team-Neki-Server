@@ -1,11 +1,16 @@
 package com.neki.admin.config
 
+import com.neki.domain.dictionary.repository.DictionaryRepository
+import com.neki.domain.dictionary.service.DictionaryService
 import com.neki.domain.map.repository.BrandRepository
 import com.neki.domain.map.repository.ManualPhotoBoothRepository
 import com.neki.domain.map.service.BrandService
 import com.neki.domain.map.service.ManualPhotoBoothService
 import com.neki.domain.pose.repository.PoseRepository
 import com.neki.domain.pose.service.PoseService
+import com.neki.domain.publication.external.PublicationStorage
+import com.neki.domain.publication.repository.PublicationRepository
+import com.neki.domain.publication.service.PublicationService
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -30,4 +35,14 @@ class DomainServiceConfig {
     @Bean
     fun manualPhotoBoothService(manualPhotoBoothRepository: ManualPhotoBoothRepository): ManualPhotoBoothService =
         ManualPhotoBoothService(manualPhotoBoothRepository)
+
+    @Bean
+    fun dictionaryService(dictionaryRepository: DictionaryRepository): DictionaryService =
+        DictionaryService(dictionaryRepository)
+
+    @Bean
+    fun publicationService(
+        publicationRepository: PublicationRepository,
+        publicationStorage: PublicationStorage,
+    ): PublicationService = PublicationService(publicationRepository, publicationStorage)
 }
