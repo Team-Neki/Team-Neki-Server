@@ -25,7 +25,7 @@ class GetCollaborationsUseCase(
     private val transactionRunner: TransactionRunner,
 ) {
     fun execute(query: CollaborationQuery.GetCollaborations): CollaborationResult.GetCollaborations {
-        val brands: List<CollaborationBrand> = mapClient.findOrderedBrands(query.userId)
+        val brands: List<CollaborationBrand> = mapClient.findBrands()
 
         return transactionRunner.readOnly {
             val feed: CollaborationFeed = collaborationService.getFeed(brands)

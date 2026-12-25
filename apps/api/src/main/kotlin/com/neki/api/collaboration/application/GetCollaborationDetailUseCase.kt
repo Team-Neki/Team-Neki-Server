@@ -33,7 +33,7 @@ class GetCollaborationDetailUseCase(
 
         // 목록에서 빠지는 브랜드(지도 미노출)의 콜라보는 상세도 없는 것으로 본다
         val brand: CollaborationBrand =
-            mapClient.findOrderedBrands(query.userId).find { it.id == collaboration.brandId }
+            mapClient.findBrands().find { it.id == collaboration.brandId }
                 ?: throw BusinessException(ResultCode.NOT_FOUND)
 
         return CollaborationAssembler.toDetail(collaboration, images, brand, Collaboration.today())

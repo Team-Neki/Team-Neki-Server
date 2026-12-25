@@ -55,6 +55,9 @@ class BrandService(private val brandRepository: BrandRepository) {
     fun getVisibleBrandIds(query: MapQuery.GetVisibleBrandIds): List<Long> =
         brandRepository.findVisibleIds(query.brandIds)
 
+    /** 지도에 노출 중인 브랜드. 사용자별 순서가 필요하면 [BrandOrderService] 를 쓴다 */
+    fun getVisibleBrands(): List<Brand> = brandRepository.findAll().filter(Brand::exposeToMap)
+
     fun getBrand(id: Long): Brand = brandRepository.findById(id)
         ?: throw BusinessException(ResultCode.NOT_FOUND)
 

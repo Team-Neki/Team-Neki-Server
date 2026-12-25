@@ -5,7 +5,6 @@ import com.neki.api.collaboration.application.dto.CollaborationResult
 import com.neki.core.annotation.UseCase
 import com.neki.core.transaction.TransactionRunner
 import com.neki.domain.collaboration.client.MapClient
-import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationBrand
 import com.neki.domain.collaboration.models.CollaborationFeed
@@ -23,8 +22,8 @@ class GetCollaborationBannersUseCase(
     private val mapClient: MapClient,
     private val transactionRunner: TransactionRunner,
 ) {
-    fun execute(query: CollaborationQuery.GetBanners): CollaborationResult.GetBanners {
-        val brands: List<CollaborationBrand> = mapClient.findOrderedBrands(query.userId)
+    fun execute(): CollaborationResult.GetBanners {
+        val brands: List<CollaborationBrand> = mapClient.findBrands()
 
         return transactionRunner.readOnly {
             val feed: CollaborationFeed = collaborationService.getFeed(brands)

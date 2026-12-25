@@ -89,10 +89,9 @@ class CollaborationController(
     )
     @PostMapping
     fun getCollaborations(
-        @AuthenticationPrincipal(expression = "id") userId: Long,
         @Valid @RequestBody request: CollaborationRequest.GetCollaborations,
     ): BaseResponse<CollaborationResponse.GetCollaborations> {
-        val query: CollaborationQuery.GetCollaborations = requestConverter.toGetCollaborationsQuery(userId, request)
+        val query: CollaborationQuery.GetCollaborations = requestConverter.toGetCollaborationsQuery(request)
 
         val result: CollaborationResult.GetCollaborations = getCollaborationsUseCase.execute(query)
 
@@ -113,11 +112,9 @@ class CollaborationController(
             """,
     )
     @GetMapping("/banners")
-    fun getCollaborationBanners(
-        @AuthenticationPrincipal(expression = "id") userId: Long,
-    ): BaseResponse<CollaborationResponse.GetBanners> {
+    fun getCollaborationBanners(): BaseResponse<CollaborationResponse.GetBanners> {
         val result: CollaborationResult.GetBanners =
-            getCollaborationBannersUseCase.execute(CollaborationQuery.GetBanners(userId))
+            getCollaborationBannersUseCase.execute()
 
         val response: CollaborationResponse.GetBanners = responseConverter.toGetBannersResponse(result)
 
@@ -136,11 +133,10 @@ class CollaborationController(
     )
     @GetMapping("/{collaborationId}")
     fun getCollaborationDetail(
-        @AuthenticationPrincipal(expression = "id") userId: Long,
         @PathVariable collaborationId: Long,
     ): BaseResponse<CollaborationResponse.GetCollaboration> {
         val result: CollaborationResult.GetCollaboration =
-            getCollaborationDetailUseCase.execute(CollaborationQuery.GetCollaboration(userId, collaborationId))
+            getCollaborationDetailUseCase.execute(CollaborationQuery.GetCollaboration(collaborationId))
 
         val response: CollaborationResponse.GetCollaboration = responseConverter.toGetCollaborationResponse(result)
 

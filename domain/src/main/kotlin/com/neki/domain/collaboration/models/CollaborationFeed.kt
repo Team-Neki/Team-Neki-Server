@@ -12,7 +12,7 @@ import java.time.LocalDate
  */
 class CollaborationFeed(
     collaborations: List<Collaboration>,
-    /** 지도 브랜드 필터와 같은 순서 */
+    /** 브랜드 칩([brandCounts])은 이 순서를 그대로 쓴다 */
     private val brands: List<CollaborationBrand>,
     val today: LocalDate,
 ) {

@@ -19,10 +19,8 @@ object CollaborationConverter {
     @Component
     class RequestConverter {
         fun toGetCollaborationsQuery(
-            userId: Long,
             request: CollaborationRequest.GetCollaborations,
         ): CollaborationQuery.GetCollaborations = CollaborationQuery.GetCollaborations(
-            userId = userId,
             filter = toFilter(request.filterGroup),
             pagination = Pagination(page = request.page, size = request.size),
         )
