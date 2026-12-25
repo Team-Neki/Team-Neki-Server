@@ -3,6 +3,7 @@ package com.neki.domain.map.infra.persist
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
 import com.neki.domain.map.models.ManualPhotoBooth
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothListItem
 import com.neki.domain.map.models.PhotoBoothView
@@ -25,21 +26,24 @@ class PhotoBoothRepositoryAdapter(private val queryRepository: PhotoBoothQueryRe
     override fun findExistingKeys(keys: Collection<PhotoBoothKey>): Set<PhotoBoothKey> =
         queryRepository.findExistingKeys(keys)
 
-    override fun findByKeys(keys: Collection<PhotoBoothKey>): List<PhotoBoothView> = queryRepository.findByKeys(keys)
+    override fun findByKeys(keys: Collection<PhotoBoothKey>, brands: MapBrands): List<PhotoBoothView> =
+        queryRepository.findByKeys(keys, brands)
 
-    override fun listPolygonPhotoBooths(coordinates: List<Coordinate>, brandIds: List<Long>?): List<PhotoBoothView> =
-        queryRepository.findByPolygon(coordinates, brandIds)
+    override fun listPolygonPhotoBooths(coordinates: List<Coordinate>, brands: MapBrands): List<PhotoBoothView> =
+        queryRepository.findByPolygon(coordinates, brands)
 
     override fun listPointPhotoBooths(
         coordinate: Coordinate,
         radiusInMeters: Int,
-        brandIds: List<Long>?,
-    ): List<PhotoBoothWithDistance> = queryRepository.findByDistanceFromPoint(coordinate, radiusInMeters, brandIds)
+        brands: MapBrands,
+    ): List<PhotoBoothWithDistance> = queryRepository.findByDistanceFromPoint(coordinate, radiusInMeters, brands)
 
     override fun findAll(query: MapQuery.GetPhotoBooths): List<PhotoBoothListItem> = queryRepository.findAll(query)
 
     override fun count(query: MapQuery.GetPhotoBooths): Long = queryRepository.count(query)
 
-    override fun findReflectedManualPhotoBoothIds(booths: Collection<ManualPhotoBooth>): Set<Long> =
-        queryRepository.findReflectedManualPhotoBoothIds(booths)
+    override fun findReflectedManualPhotoBoothIds(
+        booths: Collection<ManualPhotoBooth>,
+        visiblePlatforms: Collection<String>,
+    ): Set<Long> = queryRepository.findReflectedManualPhotoBoothIds(booths, visiblePlatforms)
 }

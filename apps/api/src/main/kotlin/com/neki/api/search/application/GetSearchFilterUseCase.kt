@@ -3,6 +3,7 @@ package com.neki.api.search.application
 import com.neki.api.search.application.dto.SearchAssembler
 import com.neki.api.search.application.dto.SearchResult
 import com.neki.core.annotation.UseCase
+import com.neki.domain.search.client.BrandClient
 import com.neki.domain.search.client.MapClient
 import com.neki.domain.search.dto.SearchQuery
 import com.neki.domain.search.models.MapBooth
@@ -23,6 +24,7 @@ class GetSearchFilterUseCase(
     private val queryUnderstandingService: QueryUnderstandingService,
     private val photoBoothSearchService: PhotoBoothSearchService,
     private val mapClient: MapClient,
+    private val brandClient: BrandClient,
 ) {
 
     fun execute(query: SearchQuery.GetFilter): SearchResult.GetFilter {
@@ -36,8 +38,9 @@ class GetSearchFilterUseCase(
         val mapBooths: List<MapBooth> = mapClient.findMapBooths(query.userId, indexedBooths)
         val booths: SearchedBooths = SearchedBooths.of(indexedBooths, mapBooths)
 
-        // 4. Brand order : 사용자별 브랜드 순서 (map)
-        val orderedBrandIds: List<Long> = mapClient.findOrderedBrandIds(query.userId)
+        // 4. Brand order : 노출 브랜드(brand)를 사용자별 순서(map)로
+        val orderedBrandIds: List<Long> =
+            mapClient.orderBrandIds(query.userId, brandClient.findVisibleBrandIds(null))
 
         // 5. Counting, Assembly : 브랜드별 개수를 사용자 순서로
         return SearchAssembler.toBrandFilter(booths.countByBrand(orderedBrandIds))

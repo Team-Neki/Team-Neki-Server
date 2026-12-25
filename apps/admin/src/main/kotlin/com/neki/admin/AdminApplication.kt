@@ -1,13 +1,13 @@
 package com.neki.admin
 
 import com.neki.config.aws.S3Properties
+import com.neki.domain.brand.infra.persist.BrandReferenceRepositoryAdapter
+import com.neki.domain.brand.infra.persist.BrandRepositoryAdapter
+import com.neki.domain.brand.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.dictionary.infra.persist.DictionaryRepositoryAdapter
 import com.neki.domain.dictionary.infra.persist.jpa.DictionaryQueryRepository
-import com.neki.domain.map.infra.persist.BrandReferenceRepositoryAdapter
-import com.neki.domain.map.infra.persist.BrandRepositoryAdapter
 import com.neki.domain.map.infra.persist.ManualPhotoBoothRepositoryAdapter
 import com.neki.domain.map.infra.persist.PhotoBoothRepositoryAdapter
-import com.neki.domain.map.infra.persist.jpa.BrandQueryRepository
 import com.neki.domain.map.infra.persist.jpa.ManualPhotoBoothQueryRepository
 import com.neki.domain.map.infra.persist.jpa.PhotoBoothQueryRepository
 import com.neki.domain.media.infra.persist.MediaRepositoryAdapter
@@ -48,6 +48,7 @@ import org.springframework.scheduling.annotation.EnableScheduling
 @EnableJpaRepositories(
     "com.neki.domain.user.infra.persist.jpa",
     "com.neki.domain.media.infra.persist.jpa",
+    "com.neki.domain.brand.infra.persist.jpa",
     "com.neki.domain.map.infra.persist.jpa",
     "com.neki.domain.pose.infra.persist.jpa",
     "com.neki.domain.dictionary.infra.persist.jpa",

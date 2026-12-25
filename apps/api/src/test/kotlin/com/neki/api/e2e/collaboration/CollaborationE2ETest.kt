@@ -2,8 +2,8 @@ package com.neki.api.e2e.collaboration
 
 import com.neki.api.e2e.map.MapE2ETestBase
 import com.neki.core.code.ResultCode
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.collaboration.models.Collaboration
-import com.neki.domain.map.models.Brand
 import io.restassured.RestAssured
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse

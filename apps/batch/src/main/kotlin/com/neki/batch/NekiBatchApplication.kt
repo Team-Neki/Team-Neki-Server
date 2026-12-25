@@ -31,7 +31,7 @@ import kotlin.system.exitProcess
         "com.neki.config.postgres",
         "com.neki.config.jasypt",
         "com.neki.domain.search",
-        "com.neki.domain.map.infra.persist",
+        "com.neki.domain.brand.infra.persist",
     ],
     exclude = [
         // :domain 의 spring-security 가 runtime classpath 에 전이로 올라온다. 쓰지 않으므로 기본 사용자 생성을 막는다

@@ -3,6 +3,8 @@ package com.neki.api.map.application.usecase
 import com.neki.api.map.application.GetFavoritePhotoBoothsUseCase
 import com.neki.domain.map.dto.MapQuery
 import com.neki.domain.map.models.FavoritedPhotoBooth
+import com.neki.domain.map.models.MapBrand
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.repository.FavoritePhotoBoothRepository
@@ -44,6 +46,8 @@ class GetFavoritePhotoBoothsUseCaseTest :
             location = geometryFactory.createPoint(Coordinate(127.02, 37.49)),
         )
 
+        val brands = MapBrands(listOf(MapBrand(id = 1L, name = "포토이즘", code = "PHOTOISM")))
+
         lateinit var favoritePhotoBoothRepository: FavoritePhotoBoothRepository
         lateinit var photoBoothRepository: PhotoBoothRepository
         lateinit var useCase: GetFavoritePhotoBoothsUseCase
@@ -53,6 +57,7 @@ class GetFavoritePhotoBoothsUseCaseTest :
             photoBoothRepository = mockk()
             useCase = GetFavoritePhotoBoothsUseCase(
                 MapService(favoritePhotoBoothRepository, photoBoothRepository),
+                mockk { every { findVisibleBrands() } returns brands },
             )
         }
 
@@ -60,7 +65,7 @@ class GetFavoritePhotoBoothsUseCaseTest :
             // Given: a(30분), b(20분), c(5분)
             every { favoritePhotoBoothRepository.findFavoritesByUserId(userId) } returns
                 listOf(favorited(keyC, 5), favorited(keyA, 30), favorited(keyB, 20))
-            every { photoBoothRepository.findByKeys(listOf(keyA, keyB, keyC)) } returns
+            every { photoBoothRepository.findByKeys(listOf(keyA, keyB, keyC), brands) } returns
                 listOf(view(keyC), view(keyB), view(keyA))
 
             // When
@@ -74,7 +79,7 @@ class GetFavoritePhotoBoothsUseCaseTest :
             // Given
             every { favoritePhotoBoothRepository.findFavoritesByUserId(userId) } returns
                 listOf(favorited(keyA, 10), favorited(keyB, 20))
-            every { photoBoothRepository.findByKeys(listOf(keyB, keyA)) } returns listOf(view(keyA))
+            every { photoBoothRepository.findByKeys(listOf(keyB, keyA), brands) } returns listOf(view(keyA))
 
             // When
             val result = useCase.execute(query)
@@ -92,6 +97,6 @@ class GetFavoritePhotoBoothsUseCaseTest :
 
             // Then
             result.photoBooths.shouldBeEmpty()
-            verify(exactly = 0) { photoBoothRepository.findByKeys(any()) }
+            verify(exactly = 0) { photoBoothRepository.findByKeys(any(), any()) }
         }
     })

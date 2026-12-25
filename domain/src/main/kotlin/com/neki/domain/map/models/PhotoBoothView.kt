@@ -53,19 +53,16 @@ data class PhotoBoothWithDistance(
 )
 
 /**
- * 어드민 전체 부스 목록 한 줄. 살아있는 브랜드가 없으면 brandId·brandName 은 null 이고 exposedOnMap 은 false 다.
+ * 어드민 전체 부스 목록 한 줄. 브랜드는 platform(= 브랜드 코드)으로 어드민이 붙인다.
  * 좌표는 apps:admin 이 JTS 에 의존하지 않도록 숫자로 담는다
  */
 data class PhotoBoothListItem(
     val key: PhotoBoothKey,
-    val brandId: Long?,
-    val brandName: String?,
     val name: String,
     val address: String?,
     val longitude: Double?,
     val latitude: Double?,
     val sourceType: PhotoBoothSourceType,
-    val exposedOnMap: Boolean,
 ) {
     /** 관리자 등록 지점이면 idx(manual-<id>)의 id */
     val manualPhotoBoothId: Long?

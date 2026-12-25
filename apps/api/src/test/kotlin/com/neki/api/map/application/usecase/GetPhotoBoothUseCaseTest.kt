@@ -4,6 +4,8 @@ import com.neki.api.map.application.GetPhotoBoothUseCase
 import com.neki.api.map.application.dto.MapResult
 import com.neki.api.testfixture.FakeTransactionRunner
 import com.neki.domain.map.dto.MapQuery
+import com.neki.domain.map.models.MapBrand
+import com.neki.domain.map.models.MapBrands
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.map.models.PhotoBoothView
 import com.neki.domain.map.models.PhotoBoothWithDistance
@@ -32,6 +34,10 @@ class GetPhotoBoothUseCaseTest :
         val key1 = PhotoBoothKey("LIFEFOURCUTS", "1")
         val key2 = PhotoBoothKey("HARUFILM", "2")
 
+        val lifeFourCuts = MapBrand(id = 1L, name = "인생네컷", code = "LIFEFOURCUTS")
+        val haruFilm = MapBrand(id = 2L, name = "하루필름", code = "HARUFILM")
+        val brands = MapBrands(listOf(lifeFourCuts, haruFilm))
+
         lateinit var photoBoothRepository: PhotoBoothRepository
         lateinit var mapService: MapService
         lateinit var useCase: GetPhotoBoothUseCase
@@ -39,7 +45,12 @@ class GetPhotoBoothUseCaseTest :
         beforeTest {
             photoBoothRepository = mockk()
             mapService = mockk()
-            useCase = GetPhotoBoothUseCase(photoBoothRepository, mapService, FakeTransactionRunner())
+            useCase = GetPhotoBoothUseCase(
+                photoBoothRepository,
+                mapService,
+                mockk { every { findVisibleBrands() } returns brands },
+                FakeTransactionRunner(),
+            )
         }
 
         fun view(key: PhotoBoothKey) = PhotoBoothView(
@@ -55,7 +66,7 @@ class GetPhotoBoothUseCaseTest :
             val coordinates = listOf(Coordinate(127.0, 37.0), Coordinate(127.5, 37.0), Coordinate(127.0, 37.0))
             val query = MapQuery.GetPolygonLocation(userId = userId, coordinates = coordinates, brandIds = null)
 
-            every { photoBoothRepository.listPolygonPhotoBooths(coordinates, null) } returns
+            every { photoBoothRepository.listPolygonPhotoBooths(coordinates, brands) } returns
                 listOf(view(key1), view(key2))
             every { mapService.getFavoritedPhotoBoothKeys(userId) } returns setOf(key1)
 
@@ -73,7 +84,8 @@ class GetPhotoBoothUseCaseTest :
             val coordinates = listOf(Coordinate(126.0, 36.0), Coordinate(126.5, 36.0), Coordinate(126.0, 36.0))
             val query = MapQuery.GetPolygonLocation(userId = userId, coordinates = coordinates, brandIds = listOf(1L))
 
-            every { photoBoothRepository.listPolygonPhotoBooths(coordinates, listOf(1L)) } returns emptyList()
+            every { photoBoothRepository.listPolygonPhotoBooths(coordinates, MapBrands(listOf(lifeFourCuts))) } returns
+                emptyList()
 
             // When
             val result: MapResult.GetPolygonPhotoBooths = useCase.execute(query)
@@ -97,7 +109,7 @@ class GetPhotoBoothUseCaseTest :
                 location = geometryFactory.createPoint(Coordinate(127.028, 37.4985)),
                 distance = 350,
             )
-            every { photoBoothRepository.listPointPhotoBooths(coordinate, 1000, null) } returns listOf(booth)
+            every { photoBoothRepository.listPointPhotoBooths(coordinate, 1000, brands) } returns listOf(booth)
             every { mapService.getFavoritedPhotoBoothKeys(userId) } returns emptySet()
 
             // When
@@ -135,5 +147,20 @@ class GetPhotoBoothUseCaseTest :
             // Then
             result.photoBooths.shouldBeEmpty()
             verify(exactly = 0) { mapService.getFavoritedPhotoBoothKeys(any()) }
+        }
+
+        test("키 조회 - 노출 브랜드가 아닌 부스는 찾지 않는다") {
+            // Given
+            val hiddenKey = PhotoBoothKey("HIDDEN", "3")
+            val query = MapQuery.GetPhotoBoothsByKeys(userId = userId, keys = listOf(hiddenKey, key1))
+
+            every { photoBoothRepository.findExistingKeys(listOf(key1)) } returns setOf(key1)
+            every { mapService.getFavoritedPhotoBoothKeys(userId) } returns emptySet()
+
+            // When
+            val result: MapResult.GetPhotoBoothsByKeys = useCase.execute(query)
+
+            // Then
+            result.photoBooths.map { it.key } shouldBe listOf(key1)
         }
     })

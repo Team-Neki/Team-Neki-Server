@@ -1,7 +1,7 @@
 package com.neki.api.e2e.search
 
 import com.neki.core.code.ResultCode
-import com.neki.domain.map.models.Brand
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.search.models.PhotoBoothSearch
 import io.restassured.RestAssured
 import io.restassured.http.ContentType

@@ -2,7 +2,7 @@ package com.neki.api.e2e.map
 
 import com.neki.api.map.api.dto.MapRequest
 import com.neki.core.code.ResultCode
-import com.neki.domain.map.models.Brand
+import com.neki.domain.brand.models.Brand
 import com.neki.domain.map.models.FavoritePhotoBoothId
 import com.neki.domain.map.models.PhotoBoothKey
 import com.neki.domain.search.models.PhotoBoothEnriched
