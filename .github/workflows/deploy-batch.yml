@@ -16,7 +16,7 @@
 # 머지 전 브랜치를 올려 보려면 environment=stg 와 ref 에 브랜치명을 적는다.
 # :main 태그는 main 을 배포할 때만 옮기고 :stg/:prod 는 환경별 최신 빌드를 가리킨다.
 # batch 는 Flyway validate 만 하므로(NekiBatchApplication), 브랜치에만 있는 마이그레이션이 운영 DB 에 적용되지는
-# 않고 그 Job 이 "resolved migration not applied" 로 실패한다. 마이그레이션이 있는 변경은 api 배포 뒤에 올린다.
+# 않고 그 Job 이 "resolved migration not applied" 로 실패한다. 마이그레이션이 있는 변경은 Deploy Migration 뒤에 올린다.
 #
 # 사전 준비 (Team-Neki-GitOps)
 # - 두 overlay 의 images.env 에 `NEKI_BATCH_IMAGE=ghcr.io/team-neki/neki-batch:<tag>` 한 줄씩
