@@ -38,21 +38,19 @@ class AdminCollaborationFacade(
     fun getCollaboration(collaborationId: Long): CollaborationAdminDto.Response.GetCollaboration =
         toResponse(collaborationService.getAnyCollaboration(CollaborationQuery.GetCollaboration(collaborationId)))
 
-    // 고친 사람을 남기는 컬럼이 없어 로그로 남긴다
+    // 전체 저장이라 빠뜨린 값은 지워진다. 고친 사람과 이전 값을 남기는 컬럼이 없어 되돌릴 수 있게 바꾸기 전 값을 로그로 남긴다
     @Transactional
     fun overrideCollaboration(
         command: CollaborationCommand.OverrideCollaboration,
         adminId: Long,
     ): CollaborationAdminDto.Response.GetCollaboration {
+        val before: CollaborationAdminDto.Response.GetCollaboration = getCollaboration(command.collaborationId)
         val collaboration: Collaboration = collaborationService.overrideCollaboration(command)
         log.info(
-            "[AdminCollaborationOverride] collaborationId={} hidden={} title={} excerpt={} period={} adminId={}",
+            "[AdminCollaborationOverride] collaborationId={} adminId={} before={}",
             collaboration.id,
-            command.hidden,
-            command.title != null,
-            command.excerpt != null,
-            command.period,
             adminId,
+            before.admin,
         )
         return toResponse(collaboration)
     }
