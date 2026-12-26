@@ -63,6 +63,9 @@ object PublicationAdminConverter {
             s3Key = result.s3Key,
         )
 
+    fun toResponse(result: AdminPublicationResult.PublishRequested): PublicationAdminDto.Response.PublishRequested =
+        PublicationAdminDto.Response.PublishRequested(result.runId)
+
     fun toResponse(result: AdminPublicationResult.GetVersions): PublicationAdminDto.Response.GetVersions =
         PublicationAdminDto.Response.GetVersions(
             result.totalCount,

@@ -2,24 +2,21 @@ package com.neki.admin.publication.application
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.neki.admin.publication.application.dto.AdminPublicationResult
-import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
-import com.neki.core.exception.BusinessException
 import com.neki.core.transaction.TransactionRunner
 import com.neki.domain.dictionary.service.DictionaryService
 import com.neki.domain.publication.dto.PublicationCommand
 import com.neki.domain.publication.dto.PublicationQuery
+import com.neki.domain.publication.external.PublicationRunner
 import com.neki.domain.publication.models.Publication
 import com.neki.domain.publication.models.PublicationFeature
 import com.neki.domain.publication.models.PublicationHistory
-import com.neki.domain.publication.models.PublicationOutcome
 import com.neki.domain.publication.models.PublicationVersion
 import com.neki.domain.publication.service.PublicationService
 import com.neki.domain.user.dto.UserQuery
 import com.neki.domain.user.service.AdminAccountService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -34,6 +31,7 @@ class AdminPublicationFacade(
     private val dictionaryService: DictionaryService,
     private val adminAccountService: AdminAccountService,
     private val transactionRunner: TransactionRunner,
+    private val publicationRunner: PublicationRunner,
 ) {
 
     @Transactional(readOnly = true)
@@ -63,11 +61,12 @@ class AdminPublicationFacade(
         return versionInfo(version, activeVersionId = null, emails = emailsOf(listOf(command.createdBy)))
     }
 
-    // 업로드 실패 이력은 요청이 실패해도 남아야 하므로, 이력을 커밋한 뒤 트랜잭션 밖에서 실패를 던진다
-    fun publish(command: PublicationCommand.Publish): AdminPublicationResult.PublicationInfo {
-        val history: PublicationHistory = transactionRunner.run { publicationService.publish(command) }
-        if (history.result == PublicationOutcome.FAILURE) throw BusinessException(ResultCode.PUBLICATION_UPLOAD_FAILED)
-        return transactionRunner.readOnly { publicationInfo(publicationService.getPublication(command.feature)) }
+    // 없는 버전은 요청 전에 거른다. Prefect 호출 동안 DB 커넥션을 잡지 않도록 트랜잭션 밖에서 부른다
+    fun publish(command: PublicationCommand.Publish): AdminPublicationResult.PublishRequested {
+        transactionRunner.readOnly { publicationService.getVersion(command.feature, command.version) }
+        return AdminPublicationResult.PublishRequested(
+            publicationRunner.requestPublish(command.feature, command.version, command.actorId),
+        )
     }
 
     @Transactional(readOnly = true)
@@ -91,12 +90,6 @@ class AdminPublicationFacade(
                 )
             },
         )
-    }
-
-    // 스케줄러가 기능마다 부른다
-    @Transactional
-    fun reconcile(feature: PublicationFeature, now: LocalDateTime) {
-        publicationService.reconcile(feature, now)
     }
 
     /**

@@ -29,7 +29,6 @@ import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
-import org.springframework.scheduling.annotation.EnableScheduling
 
 // :core 와 :domain 은 com.neki.admin 밖에 있으므로, admin 이 실제로 쓰는 범위만 지정한다.
 // :domain 은 스캔하지 않는다. 전체를 열면 인프라 모듈을 요구하는 다른 도메인 서비스까지 딸려 와 기동이 실패한다.
@@ -76,8 +75,6 @@ import org.springframework.scheduling.annotation.EnableScheduling
     S3PublicationStorageAdapter::class,
     FakePublicationStorageConfig::class,
 )
-// 발행 정합 맞추기(PublicationReconcileScheduler)
-@EnableScheduling
 class AdminApplication {
     // 공유 DB DDL은 apps/migration Job만 적용한다. 미적용·불일치 스키마에서는 admin 기동을 거부한다.
     @Bean
