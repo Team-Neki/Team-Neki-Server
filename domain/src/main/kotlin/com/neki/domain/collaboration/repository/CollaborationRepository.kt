@@ -1,6 +1,5 @@
 package com.neki.domain.collaboration.repository
 
-import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationImage
 
@@ -21,10 +20,8 @@ interface CollaborationRepository {
 
     fun findMainImages(collaborationIds: List<Long>): List<CollaborationImage>
 
-    /** 숨긴 콜라보도 포함한다 */
-    fun findAll(query: CollaborationQuery.GetAllCollaborations): List<Collaboration>
-
-    fun count(query: CollaborationQuery.GetAllCollaborations): Long
+    /** 숨긴 콜라보도 포함해 원문 게시일 최신순. null 인 조건은 걸지 않는다 */
+    fun findAll(hidden: Boolean?, keyword: String?): List<Collaboration>
 
     /** 숨긴 콜라보도 포함한다 */
     fun findById(id: Long): Collaboration?

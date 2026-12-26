@@ -4,6 +4,7 @@ import com.neki.core.code.ResultCode
 import com.neki.core.domain.vo.CountedPage
 import com.neki.core.exception.BusinessException
 import com.neki.domain.collaboration.dto.CollaborationCommand
+import com.neki.domain.collaboration.dto.CollaborationListing
 import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationBrand
@@ -41,11 +42,23 @@ class CollaborationService(private val collaborationRepository: CollaborationRep
     }
 
     /** 관리자용. 숨긴 콜라보도 포함한다 */
-    fun getAllCollaborations(query: CollaborationQuery.GetAllCollaborations): CountedPage<Collaboration> = CountedPage(
-        items = collaborationRepository.findAll(query),
-        totalCount = collaborationRepository.count(query),
-        size = query.pagination.size,
-    )
+    // ponytail: getFeed 처럼 조건에 맞는 전체를 읽어 상태를 메모리에서 거른다. 상태 규칙을 SQL 로 한 벌 더 두지 않으려는 것으로,
+    // 수천 건이 되면 getFeed 와 함께 바꾼다
+    fun getAllCollaborations(query: CollaborationQuery.GetAllCollaborations): CollaborationListing {
+        val today: LocalDate = Collaboration.today()
+        val anyBrand: List<Collaboration> = collaborationRepository.findAll(query.hidden, query.keyword)
+            .filter { query.status == null || it.statusOn(today) == query.status }
+        val matched: List<Collaboration> = anyBrand.filter { query.brandId == null || it.brandId == query.brandId }
+
+        return CollaborationListing(
+            page = CountedPage(
+                items = matched.drop(query.pagination.offset).take(query.pagination.size),
+                totalCount = matched.size.toLong(),
+                size = query.pagination.size,
+            ),
+            countByBrandId = anyBrand.groupingBy { it.brandId }.eachCount(),
+        )
+    }
 
     /** 관리자용. 숨긴 콜라보도 찾는다 */
     fun getAnyCollaboration(query: CollaborationQuery.GetCollaboration): Collaboration =

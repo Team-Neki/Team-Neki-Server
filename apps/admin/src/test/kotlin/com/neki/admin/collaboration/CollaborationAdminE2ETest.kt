@@ -14,6 +14,7 @@ import com.neki.domain.user.infra.persist.jpa.JpaUserRepository
 import com.neki.domain.user.models.RoleType
 import jakarta.servlet.http.Cookie
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -122,7 +123,11 @@ class CollaborationAdminE2ETest {
     private fun expectIds(vararg params: Pair<String, String>, ids: List<Int>) {
         list(*params).andExpect(status().isOk)
             .andExpect(jsonPath("$.data.totalCount").value(ids.size))
-            .andExpect(jsonPath("$.data.collaborations[*].id").value(contains(*ids.toTypedArray())))
+            .andExpect(
+                jsonPath(
+                    "$.data.collaborations[*].id",
+                ).value(if (ids.isEmpty()) empty<Int>() else contains(*ids.toTypedArray())),
+            )
     }
 
     @Test
@@ -167,6 +172,35 @@ class CollaborationAdminE2ETest {
         expectIds("keyword" to "  ", ids = listOf(3, 2, 1))
         // 관리자가 고쳐 앱에 보이지 않는 수집 제목으로는 찾지 않는다
         list("keyword" to "주토피아").andExpect(jsonPath("$.data.totalCount").value(0))
+    }
+
+    @Test
+    @DisplayName("status 는 앱에 보이는 상태로 거르고, brands 는 brandId 를 뺀 조건에 맞는 브랜드만 이름순으로 센다")
+    fun filterByStatusAndCountBrands() {
+        collected(1)
+        collected(2, brand = haruFilm)
+        collected(3, brand = haruFilm, end = today.minusDays(1))
+        collected(4, end = today.minusDays(1))
+        // 수집한 종료일은 지났지만 관리자가 상시로 고쳐 진행 중이다
+        save(4, """{"hidden":false,"period":{"startDate":null,"endDate":null}}""").andExpect(status().isOk)
+
+        expectIds("status" to "ONGOING", ids = listOf(4, 2, 1))
+        expectIds("status" to "END", ids = listOf(3))
+        expectIds("status" to "UPCOMING", "brandId" to haruFilm.id.toString(), ids = emptyList())
+
+        list().andExpect(jsonPath("$.data.brands[*].brandName").value(contains("포토이즘", "하루필름")))
+            .andExpect(jsonPath("$.data.brands[*].count").value(contains(2, 2)))
+        // 브랜드를 골라도 다른 브랜드 선택지는 남고, 페이지를 넘겨도 같다
+        list("status" to "ONGOING", "brandId" to haruFilm.id.toString(), "page" to "1")
+            .andExpect(jsonPath("$.data.totalCount").value(1))
+            .andExpect(jsonPath("$.data.collaborations").isEmpty)
+            .andExpect(jsonPath("$.data.brands[*].brandName").value(contains("포토이즘", "하루필름")))
+            .andExpect(jsonPath("$.data.brands[*].count").value(contains(2, 1)))
+        // 조건에 맞는 콜라보가 없는 브랜드는 빠진다
+        list("status" to "END").andExpect(jsonPath("$.data.brands[*].brandId").value(contains(haruFilm.id!!.toInt())))
+        list("status" to "UPCOMING").andExpect(jsonPath("$.data.brands").isEmpty)
+        list("status" to "NOPE").andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
     }
 
     @Test

@@ -24,7 +24,8 @@ class CollaborationAdminController(private val facade: AdminCollaborationFacade)
         summary = "콜라보 목록",
         description = """
             숨긴 콜라보도 나온다. 원문 게시일 최신순이고 게시일을 모르면 뒤에 온다.
-            brandId·hidden·keyword(제목·본문 부분일치, 대소문자 무시)는 넘기지 않으면 거르지 않는다.
+            brandId·hidden·status·keyword(제목·본문 부분일치, 대소문자 무시)는 넘기지 않으면 거르지 않는다.
+            brands 는 brandId 를 뺀 나머지 조건에 맞는 콜라보가 있는 브랜드와 건수다. 페이지와 무관하고 브랜드 이름순이다.
             title·startDate·endDate·status 는 앱에 보이는 값이다(관리자 값이 있으면 그 값, 없으면 수집한 값).
             title 이 null 이면 앱은 브랜드 이름을 제목으로 보여준다.
         """,
