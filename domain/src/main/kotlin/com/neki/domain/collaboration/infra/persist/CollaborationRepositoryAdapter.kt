@@ -1,6 +1,5 @@
 package com.neki.domain.collaboration.infra.persist
 
-import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.infra.persist.jpa.CollaborationQueryRepository
 import com.neki.domain.collaboration.infra.persist.jpa.JpaCollaborationImageRepository
 import com.neki.domain.collaboration.infra.persist.jpa.JpaCollaborationRepository
@@ -33,10 +32,8 @@ class CollaborationRepositoryAdapter(
     override fun findMainImages(collaborationIds: List<Long>): List<CollaborationImage> =
         jpaImageRepository.findMainImages(collaborationIds)
 
-    override fun findAll(query: CollaborationQuery.GetAllCollaborations): List<Collaboration> =
-        queryRepository.findAll(query)
-
-    override fun count(query: CollaborationQuery.GetAllCollaborations): Long = queryRepository.count(query)
+    override fun findAll(hidden: Boolean?, keyword: String?): List<Collaboration> =
+        queryRepository.findAll(hidden, keyword)
 
     override fun findById(id: Long): Collaboration? = jpaRepository.findByIdOrNull(id)
 }

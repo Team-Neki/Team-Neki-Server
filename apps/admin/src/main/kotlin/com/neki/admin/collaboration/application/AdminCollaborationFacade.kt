@@ -1,8 +1,8 @@
 package com.neki.admin.collaboration.application
 
 import com.neki.admin.collaboration.api.dto.CollaborationAdminDto
-import com.neki.core.domain.vo.CountedPage
 import com.neki.domain.collaboration.dto.CollaborationCommand
+import com.neki.domain.collaboration.dto.CollaborationListing
 import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.service.CollaborationService
@@ -23,15 +23,14 @@ class AdminCollaborationFacade(
     fun getCollaborations(
         query: CollaborationQuery.GetAllCollaborations,
     ): CollaborationAdminDto.Response.GetCollaborations {
-        val page: CountedPage<Collaboration> = collaborationService.getAllCollaborations(query)
-        val mainImageKeys: Map<Long, String> = collaborationService.getMainImages(page.items)
+        val listing: CollaborationListing = collaborationService.getAllCollaborations(query)
+        val mainImageKeys: Map<Long, String> = collaborationService.getMainImages(listing.page.items)
             .associate { it.id.collaborationId to it.storageKey }
 
         return CollaborationAdminDto.Response.GetCollaborations.of(
-            page,
+            listing,
             brandNames(),
             mainImageKeys,
-            Collaboration.today(),
         )
     }
 

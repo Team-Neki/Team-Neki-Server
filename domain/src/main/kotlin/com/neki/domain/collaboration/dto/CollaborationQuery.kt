@@ -2,6 +2,7 @@ package com.neki.domain.collaboration.dto
 
 import com.neki.core.domain.vo.Pagination
 import com.neki.domain.collaboration.models.CollaborationFilter
+import com.neki.domain.collaboration.models.CollaborationStatus
 
 /**
  * fileName       : CollaborationQuery
@@ -21,6 +22,7 @@ object CollaborationQuery {
     data class GetAllCollaborations(
         val brandId: Long?,
         val hidden: Boolean?,
+        val status: CollaborationStatus?,
         val keyword: String?,
         val pagination: Pagination,
     )

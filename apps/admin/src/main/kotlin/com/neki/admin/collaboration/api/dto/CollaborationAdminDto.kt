@@ -1,8 +1,8 @@
 package com.neki.admin.collaboration.api.dto
 
-import com.neki.core.domain.vo.CountedPage
 import com.neki.core.domain.vo.Pagination
 import com.neki.domain.collaboration.dto.CollaborationCommand
+import com.neki.domain.collaboration.dto.CollaborationListing
 import com.neki.domain.collaboration.dto.CollaborationQuery
 import com.neki.domain.collaboration.models.Collaboration
 import com.neki.domain.collaboration.models.CollaborationSourceType
@@ -20,6 +20,7 @@ object CollaborationAdminDto {
         data class GetCollaborations(
             val brandId: Long? = null,
             val hidden: Boolean? = null,
+            val status: CollaborationStatus? = null,
             val keyword: String? = null,
             @field:Min(value = 0, message = "page는 0 이상이어야 합니다.")
             val page: Int = DEFAULT_PAGE,
@@ -30,6 +31,7 @@ object CollaborationAdminDto {
             fun toQuery(): CollaborationQuery.GetAllCollaborations = CollaborationQuery.GetAllCollaborations(
                 brandId = brandId,
                 hidden = hidden,
+                status = status,
                 keyword = keyword?.trim()?.ifEmpty { null },
                 pagination = Pagination(page, size),
             )
@@ -65,7 +67,16 @@ object CollaborationAdminDto {
     }
 
     class Response {
-        data class GetCollaborations(val totalCount: Long, val totalPages: Int, val collaborations: List<Item>) {
+        /** brands 는 brandId 를 뺀 나머지 조건에 맞는 콜라보가 있는 브랜드다. 브랜드 필터의 선택지로 쓴다 */
+        data class GetCollaborations(
+            val totalCount: Long,
+            val totalPages: Int,
+            val brands: List<BrandCount>,
+            val collaborations: List<Item>,
+        ) {
+            /** 삭제된 브랜드면 brandName 은 null 이다 */
+            data class BrandCount(val brandId: Long, val brandName: String?, val count: Int)
+
             /**
              * title·startDate·endDate·status 는 앱에 보이는 값이다. 삭제된 브랜드면 brandName 은 null 이다.
              * edited 는 제목·본문·기간 중 관리자가 고친 값이 있는지다. 숨김은 hidden 으로 따로 본다.
@@ -90,14 +101,16 @@ object CollaborationAdminDto {
 
             companion object {
                 fun of(
-                    page: CountedPage<Collaboration>,
+                    listing: CollaborationListing,
                     brandNames: Map<Long, String>,
                     mainImageKeys: Map<Long, String>,
-                    today: LocalDate,
                 ): GetCollaborations = GetCollaborations(
-                    totalCount = page.totalCount,
-                    totalPages = page.totalPages,
-                    collaborations = page.items.map {
+                    totalCount = listing.page.totalCount,
+                    totalPages = listing.page.totalPages,
+                    brands = listing.countByBrandId
+                        .map { (brandId, count) -> BrandCount(brandId, brandNames[brandId], count) }
+                        .sortedWith(compareBy(nullsLast()) { it.brandName }),
+                    collaborations = listing.page.items.map {
                         Item(
                             id = it.id,
                             brandId = it.brandId,
@@ -107,7 +120,7 @@ object CollaborationAdminDto {
                             title = it.displayTitle,
                             startDate = it.startDate,
                             endDate = it.endDate,
-                            status = it.statusOn(today),
+                            status = it.statusOn(listing.today),
                             publishedOn = it.publishedOn,
                             firstObservedAt = it.firstObservedAt,
                             hidden = it.adminHidden,
