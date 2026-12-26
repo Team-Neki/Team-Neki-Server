@@ -36,6 +36,11 @@ enum class MediaType(val prefix: String, val cacheTtl: Duration?) {
     POSE("pose", Duration.ofHours(24)),
 
     /**
+     * 콜라보 이미지. Workflow 가 올리며 키가 원본 해시라 같은 키의 내용은 바뀌지 않는다
+     */
+    COLLABORATION("collaboration", Duration.ofHours(24)),
+
+    /**
      * 업로드 검증, 테스트 등
      */
     TEMP("temp", null),
