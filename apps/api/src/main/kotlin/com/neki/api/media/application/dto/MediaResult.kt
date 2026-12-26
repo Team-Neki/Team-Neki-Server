@@ -1,5 +1,6 @@
 package com.neki.api.media.application.dto
 
+import com.neki.domain.media.models.StoredObjectStream
 import com.neki.domain.media.models.UploadConfirmStatus
 import java.time.Instant
 
@@ -48,15 +49,7 @@ object MediaResult {
         val contentType: String,
     )
 
-    data class GetImageByKey(val binaryData: ByteArray, val contentType: String) {
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other !is GetImageByKey) return false
-            return binaryData.contentEquals(other.binaryData) && contentType == other.contentType
-        }
-
-        override fun hashCode(): Int = 31 * binaryData.contentHashCode() + contentType.hashCode()
-    }
+    data class GetImageByKey(val binary: StoredObjectStream, val contentType: String)
 
     data class GetMediaMetadata(val media: Metadata) {
         val id: Long

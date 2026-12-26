@@ -146,6 +146,7 @@ class GetImageE2ETest : E2ETestBase() {
             .get("/file/image/$objectKey")
             .then()
             .statusCode(HttpStatus.OK.value())
+            .header("Content-Length", equalTo(expectedData.size.toString()))
             .extract()
             .asByteArray()
 

@@ -7,6 +7,7 @@ import com.neki.domain.media.dto.MediaQuery
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.core.io.InputStreamResource
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -37,14 +38,14 @@ class FileController(
         """,
     )
     @GetMapping("/image/**")
-    fun getImage(request: HttpServletRequest): ResponseEntity<ByteArray> {
+    fun getImage(request: HttpServletRequest): ResponseEntity<InputStreamResource> {
         val objectKey: String = extractObjectKey(request)
 
         val query: MediaQuery.GetImageByKey = requestConverter.toGetImageByKeyQuery(objectKey)
 
         val result: MediaResult.GetImageByKey = getImageByKeyUseCase.execute(query)
 
-        val response: ResponseEntity<ByteArray> = responseConverter.toImageResponse(result)
+        val response: ResponseEntity<InputStreamResource> = responseConverter.toImageResponse(result)
 
         return response
     }
