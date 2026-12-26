@@ -199,6 +199,8 @@ class CollaborationAdminE2ETest {
         // 조건에 맞는 콜라보가 없는 브랜드는 빠진다
         list("status" to "END").andExpect(jsonPath("$.data.brands[*].brandId").value(contains(haruFilm.id!!.toInt())))
         list("status" to "UPCOMING").andExpect(jsonPath("$.data.brands").isEmpty)
+        save(1, """{"hidden":false,"period":{"startDate":"${today.plusDays(1)}"}}""").andExpect(status().isOk)
+        expectIds("status" to "UPCOMING", ids = listOf(1))
         list("status" to "NOPE").andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.resultCode").value(ResultCode.INVALID_PARAMETER.code))
     }

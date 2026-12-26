@@ -104,7 +104,6 @@ object CollaborationAdminDto {
                     listing: CollaborationListing,
                     brandNames: Map<Long, String>,
                     mainImageKeys: Map<Long, String>,
-                    today: LocalDate,
                 ): GetCollaborations = GetCollaborations(
                     totalCount = listing.page.totalCount,
                     totalPages = listing.page.totalPages,
@@ -121,7 +120,7 @@ object CollaborationAdminDto {
                             title = it.displayTitle,
                             startDate = it.startDate,
                             endDate = it.endDate,
-                            status = it.statusOn(today),
+                            status = it.statusOn(listing.today),
                             publishedOn = it.publishedOn,
                             firstObservedAt = it.firstObservedAt,
                             hidden = it.adminHidden,

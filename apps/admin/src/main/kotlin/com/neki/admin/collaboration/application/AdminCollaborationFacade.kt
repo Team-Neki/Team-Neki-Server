@@ -31,7 +31,6 @@ class AdminCollaborationFacade(
             listing,
             brandNames(),
             mainImageKeys,
-            Collaboration.today(),
         )
     }
 

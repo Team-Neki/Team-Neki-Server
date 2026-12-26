@@ -57,6 +57,7 @@ class CollaborationService(private val collaborationRepository: CollaborationRep
                 size = query.pagination.size,
             ),
             countByBrandId = anyBrand.groupingBy { it.brandId }.eachCount(),
+            today = today,
         )
     }
 
