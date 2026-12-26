@@ -11,6 +11,7 @@ import com.neki.domain.photo.repository.PhotoImageFolderRepository
 import com.neki.domain.photo.repository.PhotoImageRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 
 /**
  * fileName       : PhotoImageRepositoryAdapter
@@ -92,4 +93,16 @@ class PhotoImageRepositoryAdapter(
         queryRepository.countOwnedPhotos(userId, folderId)
 
     override fun countOwnedFavoritePhotos(userId: Long): Long = queryRepository.countOwnedFavoritePhotos(userId)
+
+    override fun findUserIdsUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Set<Long> = queryRepository.findUserIdsUploadedBetween(userIds, start, endExclusive)
+
+    override fun findLastUploadedAtIfUploadedBetween(
+        userIds: Collection<Long>,
+        start: LocalDateTime,
+        endExclusive: LocalDateTime,
+    ): Map<Long, LocalDateTime> = queryRepository.findLastUploadedAtIfUploadedBetween(userIds, start, endExclusive)
 }
