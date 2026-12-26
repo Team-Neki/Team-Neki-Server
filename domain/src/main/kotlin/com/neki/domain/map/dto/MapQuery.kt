@@ -14,6 +14,9 @@ import org.locationtech.jts.geom.Coordinate
 object MapQuery {
     data class GetBrand(val userId: Long)
 
+    /** 받은 브랜드 ID 를 사용자가 정한 순서로 놓는다 */
+    data class OrderBrandIds(val userId: Long, val brandIds: List<Long>)
+
     /** brandIds 가 null 이면 모든 노출 브랜드, 목록을 주면 그중 노출 브랜드만 */
     data class GetVisibleBrandIds(val brandIds: List<Long>?)
 
