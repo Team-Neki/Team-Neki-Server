@@ -16,4 +16,12 @@ object CollaborationQuery {
     data class GetFilter(val userId: Long, val filter: CollaborationFilter)
 
     data class GetCollaboration(val collaborationId: Long)
+
+    /** 관리자 목록. 숨긴 콜라보도 포함하며 null 인 조건은 걸지 않는다 */
+    data class GetAllCollaborations(
+        val brandId: Long?,
+        val hidden: Boolean?,
+        val keyword: String?,
+        val pagination: Pagination,
+    )
 }

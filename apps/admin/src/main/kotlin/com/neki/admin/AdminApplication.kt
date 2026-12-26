@@ -1,6 +1,8 @@
 package com.neki.admin
 
 import com.neki.config.aws.S3Properties
+import com.neki.domain.collaboration.infra.persist.CollaborationRepositoryAdapter
+import com.neki.domain.collaboration.infra.persist.jpa.CollaborationQueryRepository
 import com.neki.domain.dictionary.infra.persist.DictionaryRepositoryAdapter
 import com.neki.domain.dictionary.infra.persist.jpa.DictionaryQueryRepository
 import com.neki.domain.map.infra.persist.BrandReferenceRepositoryAdapter
@@ -52,6 +54,7 @@ import org.springframework.scheduling.annotation.EnableScheduling
     "com.neki.domain.pose.infra.persist.jpa",
     "com.neki.domain.dictionary.infra.persist.jpa",
     "com.neki.domain.publication.infra.persist.jpa",
+    "com.neki.domain.collaboration.infra.persist.jpa",
 )
 @EnableConfigurationProperties(S3Properties::class)
 @Import(
@@ -73,6 +76,8 @@ import org.springframework.scheduling.annotation.EnableScheduling
     DictionaryRepositoryAdapter::class,
     DictionaryQueryRepository::class,
     PublicationRepositoryAdapter::class,
+    CollaborationRepositoryAdapter::class,
+    CollaborationQueryRepository::class,
     S3PublicationStorageAdapter::class,
     FakePublicationStorageConfig::class,
 )

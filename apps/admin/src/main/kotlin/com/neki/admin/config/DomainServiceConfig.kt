@@ -1,5 +1,7 @@
 package com.neki.admin.config
 
+import com.neki.domain.collaboration.repository.CollaborationRepository
+import com.neki.domain.collaboration.service.CollaborationService
 import com.neki.domain.dictionary.repository.DictionaryRepository
 import com.neki.domain.dictionary.service.DictionaryService
 import com.neki.domain.map.repository.BrandRepository
@@ -25,6 +27,10 @@ import org.springframework.context.annotation.Configuration
  */
 @Configuration
 class DomainServiceConfig {
+
+    @Bean
+    fun collaborationService(collaborationRepository: CollaborationRepository): CollaborationService =
+        CollaborationService(collaborationRepository)
 
     @Bean
     fun brandService(brandRepository: BrandRepository): BrandService = BrandService(brandRepository)
