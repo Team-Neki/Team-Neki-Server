@@ -17,3 +17,7 @@ spring:
     jdbc:
       # Flyway 비활성이므로 메타 테이블은 Spring Batch 의 H2 스크립트로 만든다
       initialize-schema: always
+# 키가 없는 위치로 고정해 FirebaseConfig 를 끈다. gitignore 된 modules/firebase 의 키 파일이 로컬에만 있어
+# 기본값(classpath)을 두면 로컬에서만 FirebaseMessaging 이 생겨 PUSH_NOT_CONFIGURED 테스트가 깨지고 실제 FCM 이 나갈 수 있다
+firebase:
+  credentials-location: classpath:firebase-service-account-absent.json

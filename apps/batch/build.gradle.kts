@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":modules:postgres"))
     implementation(project(":modules:jasypt"))
+    // 알림 Job 의 FCM 어댑터가 쓰는 FirebaseMessaging 빈 설정(com.neki.config.firebase)과 application-firebase.yaml
+    implementation(project(":modules:firebase"))
 
     implementation("org.springframework.boot:spring-boot-starter-batch")
     // 검색 카드의 location(Point) 을 만든다. :domain 이 implementation 으로 갖고 있어 전이되지 않는다 (apps/api 와 같은 선언)

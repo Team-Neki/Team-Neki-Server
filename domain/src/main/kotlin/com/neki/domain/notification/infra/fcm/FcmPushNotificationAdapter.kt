@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component
  * date           : 2026. 6. 14
  * description    : Firebase Admin SDK(FCM)를 이용한 푸시 발송 어댑터.
  *                  서비스 계정 키가 없어 FirebaseMessaging 빈이 없으면 호출 시점에 예외를 던진다.
+ *                  발송 실패 로그에는 토큰을 앞 8자만 남긴다(maskFcmToken).
  */
 @Component
 class FcmPushNotificationAdapter(private val firebaseMessagingProvider: ObjectProvider<FirebaseMessaging>) :
@@ -53,7 +54,7 @@ class FcmPushNotificationAdapter(private val firebaseMessagingProvider: ObjectPr
             log.info("FCM push sent: messageId={}", messageId)
             messageId
         } catch (e: FirebaseMessagingException) {
-            log.error("FCM push failed: token={}, errorCode={}", token, e.messagingErrorCode, e)
+            log.error("FCM push failed: token={}, errorCode={}", maskFcmToken(token), e.messagingErrorCode, e)
             throw BusinessException(ResultCode.PUSH_SEND_FAILED)
         }
     }
@@ -86,3 +87,9 @@ class FcmPushNotificationAdapter(private val firebaseMessagingProvider: ObjectPr
         )
         .build()
 }
+
+private const val FCM_TOKEN_VISIBLE_LENGTH = 8
+
+/** 실패 로그용 토큰 마스킹. 앞 8자만 남기고, 8자 이하면 아무것도 남기지 않는다 */
+internal fun maskFcmToken(token: String): String =
+    if (token.length <= FCM_TOKEN_VISIBLE_LENGTH) "***" else token.take(FCM_TOKEN_VISIBLE_LENGTH) + "..."

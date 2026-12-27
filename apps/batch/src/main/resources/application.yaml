@@ -10,6 +10,7 @@ spring:
     import:
       - classpath:application-postgres.yaml
       - classpath:application-jasypt.yaml
+      - classpath:application-firebase.yaml
   batch:
     job:
       # 기동 시 --spring.batch.job.name 으로 지정한 Job 하나를 실행하고 종료한다.
