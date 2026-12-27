@@ -2,6 +2,7 @@ package com.neki.config.aws
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
 import org.springframework.context.annotation.Profile
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
@@ -22,8 +23,16 @@ import java.time.Duration
 @Configuration
 class S3MediaStorageConfig(private val s3Props: S3Properties) {
 
+    @Primary
     @Bean
-    fun s3Client(): S3Client {
+    fun s3Client(): S3Client = buildS3Client()
+
+    // 이미지 프록시 스트림 전용. 스트림은 클라이언트가 본문을 다 받을 때까지 S3 커넥션을 쥐므로, 느린 클라이언트가 몰려
+    // 이 커넥션 풀(기본 50)이 바닥나도 업로드 확정·삭제·캐시 미스 조회는 기본 클라이언트의 풀을 쓰게 나눈다
+    @Bean(IMAGE_STREAM_S3_CLIENT)
+    fun imageStreamS3Client(): S3Client = buildS3Client()
+
+    private fun buildS3Client(): S3Client {
         val credentials = AwsBasicCredentials.create(
             s3Props.accessKey,
             s3Props.secretKey,
@@ -72,5 +81,9 @@ class S3MediaStorageConfig(private val s3Props: S3Properties) {
         }
 
         return builder.build()
+    }
+
+    companion object {
+        const val IMAGE_STREAM_S3_CLIENT = "imageStreamS3Client"
     }
 }

@@ -6,6 +6,7 @@ import com.neki.domain.media.external.MediaBinaryCache
 import com.neki.domain.media.external.MediaStorage
 import com.neki.domain.media.models.Media
 import com.neki.domain.media.models.MediaType
+import com.neki.domain.media.models.StoredObjectStream
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -33,10 +34,17 @@ class MediaBinaryService(
     fun getBinary(media: Media): ByteArray = getBinary(media.storageKey, media.mediaType)
 
     /**
-     * object key로 바이너리 조회 (key prefix로 미디어 타입 판별)
+     * object key로 바이너리를 연다 (key prefix로 미디어 타입 판별). 받은 쪽이 스트림을 닫아야 한다.
+     * 캐싱 대상이 아닌 타입(photo-booth 원본 등)은 스토리지 스트림을 그대로 준다. 수 MB 원본을 heap 에 통째로 올리면
+     * 요청이 몰릴 때 old 영역 승격과 full GC 가 이어지기 때문이다. 캐싱 대상은 지금처럼 캐시를 거친 바이트를 감싼다.
      */
-    fun getBinaryByKey(query: MediaQuery.GetImageByKey): ByteArray =
-        getBinary(query.objectKey, MediaType.fromObjectKey(query.objectKey))
+    fun openBinaryByKey(query: MediaQuery.GetImageByKey): StoredObjectStream {
+        val mediaType: MediaType? = MediaType.fromObjectKey(query.objectKey)
+        if (mediaType?.cacheTtl == null) return mediaStorage.openBinaryByKey(query.objectKey)
+
+        val binary: ByteArray = getBinary(query.objectKey, mediaType)
+        return StoredObjectStream(binary.size.toLong(), binary.inputStream())
+    }
 
     /**
      * 캐싱 대상이면 cache-aside, cache miss 시 분산 락으로 중복 스토리지 호출 방지
