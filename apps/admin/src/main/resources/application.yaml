@@ -39,6 +39,11 @@ management:
       percentiles-histogram:
         http.server.requests: true
 
+admin:
+  publication:
+    # 발행 실행을 맡기는 Prefect API. 클러스터 밖에 열려 있지 않아 클러스터 안 서비스 주소다(admin-api 는 prod 에만 있다)
+    prefect-api-url: http://prefect-server.prefect.svc.cluster.local:4200/api
+
 # springdoc 2.6.0 의 generic response 처리는 Spring 6.2 에서 NoSuchMethodError 를 낸다 (api 와 같은 우회)
 springdoc:
   override-with-generic-response: false

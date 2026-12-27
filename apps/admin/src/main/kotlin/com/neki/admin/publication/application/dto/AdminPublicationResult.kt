@@ -29,6 +29,8 @@ object AdminPublicationResult {
 
     data class GetVersions(val totalCount: Long, val totalPages: Int, val versions: List<VersionInfo>)
 
+    data class PublishRequested(val runId: String)
+
     data class HistoryInfo(
         val id: Long,
         val action: PublicationAction,

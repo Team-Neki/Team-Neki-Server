@@ -1,5 +1,7 @@
 package com.neki.batch
 
+import com.neki.config.aws.S3MediaStorageConfig
+import com.neki.config.aws.S3Properties
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
@@ -8,9 +10,11 @@ import org.springframework.boot.autoconfigure.domain.EntityScan
 import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.runApplication
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import kotlin.system.exitProcess
 
@@ -23,7 +27,9 @@ import kotlin.system.exitProcess
 // 스캔 범위는 필요한 것만으로 좁힌다. com.neki 전체를 스캔하면 :domain 의 user/infra/security 가
 // apps/api 에만 있는 CorsConfigurationSource 를 요구하고, modules 의 aws/redis/firebase 연결 설정이
 // 각자의 yaml 과 외부 시스템을 요구해 기동이 깨진다.
-// searchIndexJob 이 쓰는 search 도메인과 map 의 persist 어댑터(BrandRepository)만 더 스캔한다.
+// searchIndexJob 이 쓰는 search 도메인과 map 의 persist 어댑터(BrandRepository),
+// dictionaryPublishJob 이 쓰는 publication 도메인(영속성·S3 어댑터)만 더 스캔한다.
+// S3 클라이언트는 modules:aws 패키지를 스캔하지 않고 가져온다. 스캔하면 쓰지 않는 Firehose 클라이언트까지 만든다.
 @SpringBootApplication(
     scanBasePackages = [
         "com.neki.batch",
@@ -32,6 +38,7 @@ import kotlin.system.exitProcess
         "com.neki.config.jasypt",
         "com.neki.domain.search",
         "com.neki.domain.map.infra.persist",
+        "com.neki.domain.publication",
     ],
     exclude = [
         // :domain 의 spring-security 가 runtime classpath 에 전이로 올라온다. 쓰지 않으므로 기본 사용자 생성을 막는다
@@ -44,6 +51,8 @@ import kotlin.system.exitProcess
 )
 @EntityScan("com.neki.domain", "com.neki.core")
 @EnableJpaRepositories("com.neki.domain")
+@EnableConfigurationProperties(S3Properties::class)
+@Import(S3MediaStorageConfig::class)
 class NekiBatchApplication {
 
     /**
